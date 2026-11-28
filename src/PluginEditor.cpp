@@ -619,14 +619,17 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
 void Prophet67Panel::paint(juce::Graphics &g)
 {
     float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-    if (sc != backgroundScale || background.isNull()) {
-        backgroundScale = sc;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * sc)), juce::jmax(1, (int)std::ceil(H * sc)), true);
+    /* (under the section zoom: the whole panel at the size without the zoom, the shown section sharp on top) */
+    float full = sharp.full(sc);
+    if (sharp.remake(background, backgroundScale, full)) {
+        backgroundScale = full;
+        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
-        bg.addTransform(juce::AffineTransform::scale(sc));
+        bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg);
     }
     g.drawImage(background, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+    sharp.draw(g, sc, backgroundScale, [this](juce::Graphics &zg, float d) { paintBackground(zg); });
 
 }
 
@@ -761,6 +764,7 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
 {
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, Prophet67Panel::W, Prophet67Panel::H);
+    zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a section's name) */
     const double W = Prophet67Panel::W, H = Prophet67Panel::H;
     /* the size it was left at, read before the limits below resize the empty window; a new instance (still at the
      * default size): the size last used anywhere */
@@ -776,9 +780,15 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
 void Prophet67Editor::resized()
 {
     float s = (float)getWidth() / (float)Prophet67Panel::W;
-    panel.setTransform(juce::AffineTransform::scale(s));
+    zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
     if (!sized)
         return;
     proc.uiScale = s;
     winsize::remember("PROBLEM-6", (double)s);
+}
+
+/* the section zoom's sections: each frame and its name, as the panel's picture draws them */
+std::vector<szoom::Section> Prophet67Panel::zoomSections()
+{
+    return szoom::collect([this](juce::Graphics &g) { paintBackground(g); });
 }
