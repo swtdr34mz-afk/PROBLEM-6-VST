@@ -8,6 +8,7 @@
 #pragma once
 #include "PluginProcessor.h"
 #include "ui/Controls.h"
+#include "SectionZoom.h"
 
 class Prophet67Panel : public juce::Component, public p67::Touch, private juce::Timer
 {
@@ -19,6 +20,8 @@ public:
     void touched(juce::RangedAudioParameter &) override;
 
     Prophet67Processor &proc;
+    szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
+    std::vector<szoom::Section> zoomSections();
     int fx = 0;                          /* the effect EFFECTS shows (SELECT) */
     int tens = 0;                        /* TENS SELECT */
     void selectFx(int f);
@@ -69,5 +72,6 @@ private:
     Prophet67Processor &proc;
     juce::SharedResourcePointer<p67::UiResources> resources; // (before the panel: freed after it)
     Prophet67Panel panel;
+    szoom::Driver zoom{*this, panel, (float)Prophet67Panel::W, (float)Prophet67Panel::H, p67::col::legend, p67::col::legend, &panel.sharp};   /* (the section zoom) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Editor)
 };

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "Look.h"
+#include "../SectionZoom.h"
 #include "BinaryData.h"
 
 namespace p67
@@ -486,6 +487,7 @@ void drawSection(juce::Graphics &g, juce::Rectangle<int> sr, const juce::String 
     auto r = sr.toFloat().reduced(0.5f);
     auto f = font(Face::title, 11.5f).withExtraKerningFactor(0.06f);
     float tw = textWidth(f, title), cx = r.getCentreX(), gl = cx - tw * 0.5f - 6.0f, gr = cx + tw * 0.5f + 6.0f, rad = 6.0f;
+    szoom::record(r, Rectangle<float>(gl, r.getY() - 8.0f, gr - gl + 12.0f, 16.0f));   /* (the section zoom: a click on its name) */
     Path p;
     p.startNewSubPath(gr, r.getY());
     p.lineTo(r.getRight() - rad, r.getY());

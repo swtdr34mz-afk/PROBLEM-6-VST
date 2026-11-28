@@ -118,6 +118,8 @@ the CPU); CI runs it on every push, and pluginval checks the Windows VST3.
 **Not in this version:** the FM-1's 16-bar step sequencer — in a DAW the piano roll does that job; it may come later.
 The FM-1's CPU limits do not apply, so all seven voices always play at full quality.
 
+**Section zoom:** click a section's name (OSCILLATOR 2 or LOW SPLIT) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its name again brings the whole panel back.
+
 ## Build
 
 CMake 3.22 and a C++17 compiler (Visual Studio 2022, Xcode). JUCE 8.0.9 is fetched by CMake.
