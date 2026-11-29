@@ -54,6 +54,9 @@ void drawPanelFace(juce::Graphics &, juce::Rectangle<float> r, int dots, int see
 float textWidth(const juce::Font &, const juce::String &);
 /* the maker's tag (res/swtdr34mz-tag.png), in the legends' white, as large as fits r, centred */
 void drawTag(juce::Graphics &, juce::Rectangle<float> r);
+/* the print's size: the desktop panel prints its legends larger than set, readable at the window's usual size (the
+ * panel is mostly shown at about 0.8 of its size); the MPC skin's pictures keep 1 */
+inline float printScale = 1.0f;
 void drawLegend(juce::Graphics &, const juce::String &, juce::Rectangle<float>, float size = 10.5f,
                 juce::Justification j = juce::Justification::centred);
 } // namespace p67

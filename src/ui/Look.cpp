@@ -228,8 +228,8 @@ void drawKeycap(juce::Graphics &g, juce::Rectangle<float> r, bool led, bool hasL
 void drawLegend(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, float size, juce::Justification j)
 {
     g.setColour(col::legend);
-    g.setFont(font(Face::title, size).withExtraKerningFactor(0.01f));
-    g.drawFittedText(t, r.reduced(2.0f, 0.0f).toNearestInt(), j, 2, 0.7f);
+    g.setFont(font(Face::title, size * printScale).withExtraKerningFactor(0.01f));
+    g.drawFittedText(t, r.reduced(1.0f, 0.0f).toNearestInt(), j, 2, 0.75f);
 }
 
 /* ------------------------------------------------------------------------- seven segments --- */
@@ -485,9 +485,9 @@ void drawSection(juce::Graphics &g, juce::Rectangle<int> sr, const juce::String 
 {
     using namespace juce;
     auto r = sr.toFloat().reduced(0.5f);
-    auto f = font(Face::title, 11.5f).withExtraKerningFactor(0.06f);
+    auto f = font(Face::title, 11.5f * printScale).withExtraKerningFactor(0.06f);
     float tw = textWidth(f, title), cx = r.getCentreX(), gl = cx - tw * 0.5f - 6.0f, gr = cx + tw * 0.5f + 6.0f, rad = 6.0f;
-    szoom::record(r, Rectangle<float>(gl, r.getY() - 8.0f, gr - gl + 12.0f, 16.0f));   /* (the section zoom: a click on its name) */
+    szoom::record(r, Rectangle<float>(gl, r.getY() - 10.0f, gr - gl + 12.0f, 20.0f));   /* (the section zoom: a click on its name) */
     Path p;
     p.startNewSubPath(gr, r.getY());
     p.lineTo(r.getRight() - rad, r.getY());
@@ -503,7 +503,7 @@ void drawSection(juce::Graphics &g, juce::Rectangle<int> sr, const juce::String 
     g.strokePath(p, PathStrokeType(1.4f));
     g.setColour(col::legend);
     g.setFont(f);
-    g.drawText(title, Rectangle<float>(gl, r.getY() - 8.0f, gr - gl, 16.0f), Justification::centred, false);
+    g.drawText(title, Rectangle<float>(gl, r.getY() - 10.0f, gr - gl, 20.0f), Justification::centred, false);
 }
 
 void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int seed)

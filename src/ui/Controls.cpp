@@ -150,7 +150,7 @@ void LedList::paint(juce::Graphics &g)
         auto r = item(i);
         drawLed(g, {r.getX() + 4.5f, r.getCentreY()}, 3.0f, value - lo == i ? 1.0f : 0.0f);
         g.setColour(col::legend);
-        g.setFont(font(Face::label, juce::jmin(10.5f, rowH * 0.82f)));
+        g.setFont(font(Face::label, juce::jmin(10.5f * printScale, rowH * 0.95f)));
         g.drawText(names[i], r.withTrimmedLeft(12.0f), juce::Justification::centredLeft, false);
     }
 }
@@ -187,7 +187,7 @@ void Button::paint(juce::Graphics &g)
         for (int i = 0; i < leds.size(); i++) {
             auto c = top.withX(top.getX() + w * (float)i).withWidth(w);
             g.setColour(col::legend);
-            g.setFont(font(Face::label, 8.5f));
+            g.setFont(font(Face::label, 8.5f * printScale));
             g.drawText(leds[i], c.withTrimmedBottom(7.0f), juce::Justification::centredBottom, false);
             drawLed(g, {c.getCentreX(), c.getBottom() - 3.0f}, 2.6f, (value >> i) & 1 ? 1.0f : 0.0f);
         }
