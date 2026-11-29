@@ -191,6 +191,8 @@ jobs:
           lipo -info "$o/PROBLEM 6.vst3/Contents/MacOS/PROBLEM 6"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
+          # the installer: VST3, AU and app in their folders, no xattr step (packaging/macos/build_pkg.sh)
+          packaging/macos/build_pkg.sh "$o" "$o.pkg"
 
       - name: pluginval (Linux)
         # the same check as on Windows, in a virtual screen. Up to three tries: pluginval's own VST3 host (stock JUCE 8
@@ -225,7 +227,7 @@ jobs:
         run: |
           v=$(tr -d ' \r\n' < VERSION 2>/dev/null || true)
           [ -n "$v" ] || v=$(sed -n 's/^project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -1)
-          for f in *-Windows.zip *-macOS.zip *-macOS.tar.gz *-Linux.tar.gz; do
+          for f in *-Windows.zip *-macOS.zip *-macOS.pkg *-macOS.tar.gz *-Linux.tar.gz; do
             [ -e "$f" ] || continue
             case "$f" in *-"$v"-*) continue ;; esac
             mv -v "$f" "${f%-*}-$v-${f##*-}"
@@ -237,6 +239,7 @@ jobs:
           path: |
             PROBLEM6-*.zip
             PROBLEM6-*.tar.gz
+            PROBLEM6-*.pkg
 
       - name: release
         if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -245,3 +248,4 @@ jobs:
           files: |
             PROBLEM6-*.zip
             PROBLEM6-*.tar.gz
+            PROBLEM6-*.pkg
