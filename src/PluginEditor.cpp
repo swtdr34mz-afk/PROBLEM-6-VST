@@ -290,6 +290,7 @@ private:
 /* =============================================================================== the panel === */
 Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
 {
+    p67::printScale = 1.35f;             /* (the desktop panel's print: larger, readable at the window's usual size) */
     setLookAndFeel(&look);
     setOpaque(true);
     fx = juce::jlimit(0, 4, proc.uiPage.load());
