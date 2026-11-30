@@ -120,6 +120,12 @@ The FM-1's CPU limits do not apply, so all seven voices always play at full qual
 
 **Section zoom:** click a section's name (OSCILLATOR 2 or LOW SPLIT) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its name again brings the whole panel back.
 
+## Phone remote
+
+**PHONE** (bottom right, under the swtdr34mz badge): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets both filters, both envelopes, chorus, reverb, delay, the LFO and vintage, ARP (on, hold, mode, rate), unison, glide and the programs (< >).
+Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
+private networks.
+
 ## Build
 
 CMake 3.22 and a C++17 compiler (Visual Studio 2022, Xcode). JUCE 8.0.9 is fetched by CMake.

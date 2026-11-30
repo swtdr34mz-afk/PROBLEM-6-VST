@@ -10,6 +10,7 @@
 #include "P67Engine.h"
 #include "KeySplit.h"
 #include "vst_presets.h"
+#include "SwtdRemote.h"
 
 class Prophet67Processor : public juce::AudioProcessor
 {
@@ -111,6 +112,13 @@ private:
 
     p67split::KeySplit split;            /* the LOW SPLIT on MIDI notes (KeySplit.h) */
     void handleMidi(const juce::MidiMessage &m);
+
+public:
+    /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
+    swtd::remote::Remote remote{"PROBLEM 6", juce::Colour(0xffe8382f), this};
+
+private:
+    void setupRemote();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Processor)
 };

@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.4.0
+New: PHONE REMOTE. Click PHONE at the bottom right (under the swtdr34mz badge), switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets both filters, both envelopes, the effects, the arpeggiator, unison, glide and the programs - nothing to install. Windows may ask once about network access: allow it for private networks.
+
 ## 1.3.2
 <!-- no-announce -->
 New: a Mac installer (.pkg). Double-click it and the VST3, the AU and the standalone app go into the right folders - no copying and no Terminal (xattr) step any more. The first time, macOS asks once: System Settings -> Privacy & Security -> Open Anyway. Under Customize you can leave parts out.
