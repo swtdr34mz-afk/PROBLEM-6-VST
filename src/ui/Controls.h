@@ -6,6 +6,7 @@
  * reports it, for the readout under the program display. */
 #pragma once
 #include "Look.h"
+#include "../SwtdHelp.h"
 
 namespace p67
 {
@@ -30,6 +31,9 @@ public:
 private:
     Touch *touch;
     std::unique_ptr<APVTS::SliderAttachment> att;
+public:
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
+    swtd::Found tip() { swtd::Found f; f.param = &param; f.label = legend; return f; }
 };
 
 /* a parameter with its attachment, for the controls drawn by hand */
@@ -47,6 +51,9 @@ protected:
     juce::String legend;
     Touch *touch;
     juce::ParameterAttachment att;
+public:
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
+    swtd::Found tip() { swtd::Found f; f.param = &param; f.label = legend; return f; }
 };
 
 class LedList : public ParamView

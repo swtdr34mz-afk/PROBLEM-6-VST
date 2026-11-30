@@ -6,6 +6,7 @@
  * LOW SPLIT), the program strip (HOLD, GLIDE AMT, UNISON, the program display, TENS SELECT, 0-9, INIT, WRITE, the name); no keyboard
  * or wheels (played from the DAW or a MIDI keyboard). */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "ui/Controls.h"
 #include "SectionZoom.h"
@@ -74,5 +75,8 @@ private:
     juce::SharedResourcePointer<p67::UiResources> resources; // (before the panel: freed after it)
     Prophet67Panel panel;
     szoom::Driver zoom{*this, panel, (float)Prophet67Panel::W, (float)Prophet67Panel::H, p67::col::legend, p67::col::legend, &panel.sharp};   /* (the section zoom) */
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "problem-6-vst", kTips };
+    swtd::HelpButton help { "problem-6-vst" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Editor)
 };

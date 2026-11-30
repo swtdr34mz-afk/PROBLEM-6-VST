@@ -780,10 +780,19 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
     float s = juce::jlimit(0.5f, 1.6f, std::abs(kept - 0.82f) < 1e-4f ? (float)winsize::last("PROBLEM-6", 0.82) : kept);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    addAndMakeVisible(help);
+    help.place(0.865f, 0.962f, 0.014f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<p67::Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<p67::ParamView *>(&c)) f = k->tip();
+        return f;
+    });
 }
 
 void Prophet67Editor::resized()
 {
+    help.place(0.865f, 0.962f, 0.014f);
     float s = (float)getWidth() / (float)Prophet67Panel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
     if (!sized)
