@@ -86,7 +86,38 @@ Prophet67Processor::Prophet67Processor()
       apvts(*this, nullptr, "PROPHET67", createLayout(&dlSynced))
 {
     loadUserPresets();
+    setupRemote();
 }
+
+/* the phone remote: the filters, the envelopes, the effects, arp, glide and unison, and the programs (< >) */
+void Prophet67Processor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    auto id = [](int p) { return paramId(p); };
+    for (auto [p, label] : {std::pair{(int)P_CUTOFF, "Cutoff"}, {(int)P_RESO, "Resonance"}, {(int)P_ENV_AMT, "Env Amount"}, {(int)P_HPF, "High-Pass"},
+                            {(int)P_HP_RESO, "HP Reso"}, {(int)P_DIST, "Distortion"}})
+        remote.addParam(id(p), label, "FILTER");
+    for (auto [p, label] : {std::pair{(int)P_FA, "F Attack"}, {(int)P_FD, "F Decay"}, {(int)P_FS, "F Sustain"}, {(int)P_FR, "F Release"},
+                            {(int)P_AA, "A Attack"}, {(int)P_AD, "A Decay"}, {(int)P_AS, "A Sustain"}, {(int)P_AR, "A Release"}})
+        remote.addParam(id(p), label, "ENVELOPES");
+    for (auto [p, label] : {std::pair{(int)P_CH_MIX, "Chorus"}, {(int)P_RV_MIX, "Reverb"}, {(int)P_RV_DECAY, "Rev Decay"}, {(int)P_DL_MIX, "Delay"},
+                            {(int)P_DL_FB, "Feedback"}, {(int)P_LFO_AMT, "LFO Amount"}, {(int)P_LFO_RATE, "LFO Rate"}, {(int)P_VINTAGE, "Vintage"}})
+        remote.addParam(id(p), label, "FX");
+    remote.addParam("arp_on", "Arp", "PERFORM", K::toggle);
+    remote.addParam("arp_hold", "Arp Hold", "PERFORM", K::toggle);
+    remote.addParam("arp_mode", "Arp Mode", "PERFORM", K::choice);
+    remote.addParam("arp_rate", "Arp Rate", "PERFORM", K::choice);
+    remote.addParam(id(P_UNISON), "Unison", "PERFORM");
+    remote.addParam(id(P_GLIDE), "Glide", "PERFORM");
+    remote.setPresetHooks([this](int d) {
+                              const int n = programCount();
+                              if (n > 0)
+                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                          },
+                          [this] { return getProgramName(program); });
+    remote.start();
+}
+
 
 /* ------------------------------------------------------------------------- user presets --- */
 juce::File Prophet67Processor::presetFolder()

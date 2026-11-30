@@ -33,6 +33,7 @@ juce_add_binary_data(P67SkinFonts SOURCES
 target_sources(p67_skin_render PRIVATE
     render_skin.cpp
     ${R}/src/P67Engine.cpp
+    ${R}/swtd-remote/SwtdRemote.cpp
     ${R}/src/PluginProcessor.cpp
     ${R}/src/PluginEditor.cpp
     ${R}/src/ui/Look.cpp
@@ -41,7 +42,7 @@ target_sources(p67_skin_render PRIVATE
     ${R}/dsp/presets.c
     ${R}/src/vst_presets.c
     ${R}/src/P6Import.cpp)
-target_include_directories(p67_skin_render PRIVATE ${R}/shim ${R}/dsp ${R}/src)
+target_include_directories(p67_skin_render PRIVATE ${R}/shim ${R}/dsp ${R}/src ${R}/swtd-remote)
 target_compile_definitions(p67_skin_render PRIVATE
     P67_PLUGIN=1 PLAT_HOST=1
     JucePlugin_Name="PROPHET 67" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0

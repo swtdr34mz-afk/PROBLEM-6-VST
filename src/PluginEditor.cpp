@@ -296,6 +296,10 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     fx = juce::jlimit(0, 4, proc.uiPage.load());
     tens = proc.getCurrentProgram() / 10;
     build();
+    /* PHONE: the phone remote's QR code, under the swtdr34mz badge */
+    phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
+    phone->setBounds(1394, 588, 98, 26);
+    addAndMakeVisible(*phone);
     selectFx(fx);
     startTimerHz(15);
 }

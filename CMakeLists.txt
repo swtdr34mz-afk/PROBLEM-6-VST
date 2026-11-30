@@ -69,6 +69,7 @@ juce_add_binary_data(P67Fonts SOURCES
 target_sources(Prophet67 PRIVATE
     src/P67Engine.cpp
     src/P6Import.cpp
+    swtd-remote/SwtdRemote.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Look.cpp
@@ -77,7 +78,7 @@ target_sources(Prophet67 PRIVATE
     dsp/presets.c
     src/vst_presets.c)
 
-target_include_directories(Prophet67 PRIVATE shim dsp src)
+target_include_directories(Prophet67 PRIVATE shim dsp src swtd-remote)
 
 target_compile_definitions(Prophet67 PUBLIC
     P67_PLUGIN=1
