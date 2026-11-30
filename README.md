@@ -153,3 +153,5 @@ The PROBLEM 6 code is under the [Mozilla Public License 2.0](LICENSE). The plugi
 [JUCE](https://juce.com) 8, used under the AGPLv3 (JUCE's open-source licence), so the plugin binaries are distributed
 under the AGPLv3 with this source. Sequential and Prophet-6 are trademarks of Sequential LLC, named here only to
 describe the inspiration. VST is a trademark of Steinberg Media Technologies GmbH.
+
+- **Tooltips:** hold the mouse over a control: its name and one line on what it does. The **?** opens the manual and switches the tooltips off and on (for all swtdr34mz plugins).
