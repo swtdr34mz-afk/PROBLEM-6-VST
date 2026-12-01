@@ -9,6 +9,9 @@ downloads are built into it, and the website and the Discord post follow.
 - New: LIGHT / DARK (next to PREV) - a lit glass with dark segments, or a dark glass with glowing segments.
 - New: COLOR (next to NEXT) - three colours each: amber, green, blue (LIGHT) and cyan, amber, white (DARK). Both remembered for every instance.
 
+## 1.6.2
+- Fix: the window no longer opens larger than your screen. A fresh install (or a size kept from a bigger screen) now opens at most about 86 % of the screen wide and 78 % high, so the title bar and the resize corner stay in reach - e.g. in Cubase. (Thanks jptoojptoo for the report!)
+
 ## 1.6.1
 - The final look, in line with REEVES and TREEGONE: knobs and buttons rendered with real light and shadow, each one a little different, on a deep black panel (replaces the slate-blue look of 1.6.0).
 - Amber section frames, black program keys, end cheeks of dark anodised aluminium, red displays again.
