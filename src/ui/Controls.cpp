@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "Controls.h"
 #include "Render.h"
+#include "Lcd.h"
 
 namespace p67
 {
@@ -101,6 +102,12 @@ void Knob::paint(juce::Graphics &g)
                 p.lineTo(x0 + w * 1.6f, y0 - h);
                 p.lineTo(x0 + w * 2.0f, y0 - h);
             }
+            if (lcd::active) {
+                Path st;
+                PathStrokeType(1.4f, PathStrokeType::mitered, PathStrokeType::square).createStrokedPath(st, p);
+                lcd::fill(g, st, true);
+                return;
+            }
             g.setColour(col::legend);
             g.strokePath(p, PathStrokeType(1.2f, PathStrokeType::mitered, PathStrokeType::square));
         };
@@ -169,6 +176,11 @@ void LedList::paint(juce::Graphics &g)
     for (int i = 0; i < names.size(); i++) {
         auto r = item(i);
         drawLed(g, {r.getX() + 4.5f, r.getCentreY()}, 3.0f, value - lo == i ? 1.0f : 0.0f);
+        if (lcd::active) {
+            lcd::text(g, names[i].toUpperCase(), r.withTrimmedLeft(12.0f), lcd::dotFor(juce::jmin(10.5f * printScale, rowH * 0.95f) * 0.82f),
+                      juce::Justification::centredLeft);
+            continue;
+        }
         g.setColour(col::legend);
         g.setFont(font(Face::label, juce::jmin(10.5f * printScale, rowH * 0.95f)));
         g.drawText(names[i], r.withTrimmedLeft(12.0f), juce::Justification::centredLeft, false);
@@ -206,9 +218,13 @@ void Button::paint(juce::Graphics &g)
         float w = top.getWidth() / (float)leds.size();
         for (int i = 0; i < leds.size(); i++) {
             auto c = top.withX(top.getX() + w * (float)i).withWidth(w);
-            g.setColour(col::legend);
-            g.setFont(font(Face::label, 8.5f * printScale));
-            g.drawText(leds[i], c.withTrimmedBottom(7.0f), juce::Justification::centredBottom, false);
+            if (lcd::active)
+                lcd::text(g, leds[i].toUpperCase(), c.withTrimmedBottom(7.0f).reduced(2.0f, 0.0f), lcd::dotFor(8.5f * printScale * 0.8f), juce::Justification::centredBottom);
+            else {
+                g.setColour(col::legend);
+                g.setFont(font(Face::label, 8.5f * printScale));
+                g.drawText(leds[i], c.withTrimmedBottom(7.0f), juce::Justification::centredBottom, false);
+            }
             drawLed(g, {c.getCentreX(), c.getBottom() - 3.0f}, 2.6f, (value >> i) & 1 ? 1.0f : 0.0f);
         }
     }

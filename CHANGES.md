@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.7.0
+- A new look: PROBLEM 6 is now a 90s car stereo display. The whole panel is one backlit LCD glass in a black bezel - knobs as segmented rings, buttons as boxes that fill, choices with arrows, legends in a dot matrix, the numbers in seven segments. Segments that are off stay faintly visible, as on real glass.
+- New: LIGHT / DARK (next to PREV) - a lit glass with dark segments, or a dark glass with glowing segments.
+- New: COLOR (next to NEXT) - three colours each: amber, green, blue (LIGHT) and cyan, amber, white (DARK). Both remembered for every instance.
+
 ## 1.6.1
 - The final look, in line with REEVES and TREEGONE: knobs and buttons rendered with real light and shadow, each one a little different, on a deep black panel (replaces the slate-blue look of 1.6.0).
 - Amber section frames, black program keys, end cheeks of dark anodised aluminium, red displays again.

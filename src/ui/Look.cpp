@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "Look.h"
+#include "Lcd.h"
 #include "../SectionZoom.h"
 #include "BinaryData.h"
 
@@ -64,6 +65,8 @@ void Look::drawPopupMenuBackground(juce::Graphics &g, int w, int h)
 /* the scale printed round a knob (its square): ticks, and '-' '+' for a bipolar one */
 void drawKnobScale(juce::Graphics &g, juce::Rectangle<float> r, float a0, float a1, bool bipolar)
 {
+    if (lcd::active)
+        return;
     using namespace juce;
     const float d = jmin(r.getWidth(), r.getHeight()), R = d * 0.5f;
     const Point<float> c = r.getCentre();
@@ -80,8 +83,41 @@ void drawKnobScale(juce::Graphics &g, juce::Rectangle<float> r, float a0, float 
     }
 }
 
+/* the LCD's knob: a ring of segments filled up to the value (from the middle, bipolar), a short bar at the value */
+static void lcdKnob(juce::Graphics &g, juce::Rectangle<float> k, float pos, float a0, float a1, bool bipolar)
+{
+    using namespace juce;
+    const auto c = k.getCentre();
+    const float R = k.getWidth() * 0.5f * 0.96f, th = jmax(3.0f, R * 0.24f);
+    const int n = jlimit(11, 21, (int)(R * 0.62f));
+    for (int i = 0; i < n; i++) {
+        float t0 = a0 + (a1 - a0) * (float)i / (float)n + 0.045f, t1 = a0 + (a1 - a0) * (float)(i + 1) / (float)n - 0.045f;
+        Path p;
+        p.addCentredArc(c.x, c.y, R, R, 0.0f, t0, t1, true);
+        p.lineTo(c.getPointOnCircumference(R - th, t1));
+        p.addCentredArc(c.x, c.y, R - th, R - th, 0.0f, t1, t0, false);
+        p.closeSubPath();
+        float k0 = ((float)i + 0.5f) / (float)n;
+        bool on = bipolar ? ((k0 - 0.5f) * (pos - 0.5f) >= 0.0f && std::abs(k0 - 0.5f) <= std::abs(pos - 0.5f) + 0.5f / (float)n * 0.5f)
+                          : k0 <= pos + 0.5f / (float)n * 0.5f;
+        if (bipolar && std::abs(pos - 0.5f) < 0.02f)
+            on = std::abs(k0 - 0.5f) < 0.5f / (float)n + 1e-3f;
+        lcd::fill(g, p, on);
+    }
+    const float ang = a0 + pos * (a1 - a0);
+    Path bar, hub;
+    bar.addLineSegment(Line<float>(c.getPointOnCircumference(R * 0.22f, ang), c.getPointOnCircumference(R - th - jmax(2.0f, R * 0.12f), ang)), jmax(1.8f, R * 0.13f));
+    hub.addEllipse(Rectangle<float>(R * 0.26f, R * 0.26f).withCentre(c));
+    lcd::fill(g, bar, true);
+    lcd::fill(g, hub, true);
+}
+
 void Look::drawRotarySlider(juce::Graphics &g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider &s)
 {
+    if (lcd::active) {
+        lcdKnob(g, juce::Rectangle<float>((float)x, (float)y, (float)w, (float)h), pos, a0, a1, (bool)s.getProperties()["bipolar"]);
+        return;
+    }
     using namespace juce;
     const float d = (float)jmin(w, h), R = d * 0.5f;
     const Point<float> c((float)x + (float)w * 0.5f, (float)y + (float)h * 0.5f);
@@ -145,6 +181,13 @@ void Look::drawRotarySlider(juce::Graphics &g, int x, int y, int w, int h, float
  * spilling on the panel round it; pressed a hair darker; under the mouse a faint sheen */
 void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down, bool over)
 {
+    if (lcd::active) {                   /* the LCD: a frame, its inside filled when on */
+        juce::ignoreUnused(down, over);
+        auto b = r.reduced(r.getWidth() * 0.08f, r.getHeight() * 0.12f);
+        lcd::outline(g, b, 1.4f, true);
+        lcd::fillRect(g, b.reduced(3.0f), on);
+        return;
+    }
     using namespace juce;
     auto face = r.reduced(1.6f).translated(0.0f, down ? 0.5f : 0.0f);
     if (on) {
@@ -263,6 +306,12 @@ void drawScrew(juce::Graphics &g, juce::Point<float> c, float rr)
 
 void drawLed(juce::Graphics &g, juce::Point<float> c, float r, float level)   /* a small square red LED */
 {
+    if (lcd::active) {                   /* the LCD: an arrow, lit when chosen */
+        juce::Path p;
+        p.addTriangle(c.x - r * 0.9f, c.y - r * 1.15f, c.x - r * 0.9f, c.y + r * 1.15f, c.x + r * 1.1f, c.y);
+        lcd::fill(g, p, level > 0.5f);
+        return;
+    }
     using namespace juce;
     level = jlimit(0.0f, 1.0f, level);
     auto body = Rectangle<float>(r * 2.6f, r * 1.9f).withCentre(c);
@@ -281,6 +330,13 @@ void drawLed(juce::Graphics &g, juce::Point<float> c, float r, float level)   /*
 
 void drawButton(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down, bool over, bool)
 {
+    if (lcd::active) {
+        juce::ignoreUnused(down, over);
+        auto b = r.reduced(r.getWidth() * 0.08f, r.getHeight() * 0.12f);
+        lcd::outline(g, b, 1.4f, true);
+        lcd::fillRect(g, b.reduced(3.0f), on);
+        return;
+    }
     using namespace juce;
     if (on) {                            /* its light spills onto the panel */
         g.setGradientFill(ColourGradient(Colour(0xffff3010).withAlpha(0.45f), r.getCentreX(), r.getCentreY(), Colours::transparentBlack,
@@ -311,6 +367,14 @@ void drawButton(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down,
  * top face above, its sloping front face below, a round red LED in the top face */
 void drawKeycap(juce::Graphics &g, juce::Rectangle<float> r, bool led, bool hasLed, bool down, bool over, bool dark)
 {
+    if (lcd::active) {                   /* the LCD: a key's frame; lit, a bar fills its upper half */
+        juce::ignoreUnused(down, over, dark);
+        auto b = r.reduced(r.getWidth() * 0.12f, r.getHeight() * 0.18f);
+        lcd::outline(g, b, 1.5f, true, 2.0f);
+        if (hasLed)
+            lcd::fillRect(g, b.reduced(4.0f).withHeight(b.getHeight() * 0.42f), led);
+        return;
+    }
     using namespace juce;
     dark = dark || rendered;             /* (PROBLEM 6's own look: every key black, no grey program keys) */
     g.setColour(Colour(0xff050505));     /* the gap around it */
@@ -356,6 +420,10 @@ void drawKeycap(juce::Graphics &g, juce::Rectangle<float> r, bool led, bool hasL
 
 void drawLegend(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, float size, juce::Justification j)
 {
+    if (lcd::active) {                   /* the LCD: the 5x7 dot matrix */
+        lcd::text(g, t.toUpperCase(), r.reduced(2.0f, 0.0f), lcd::dotFor(size * printScale * 0.80f), j);
+        return;
+    }
     g.setColour(col::legend);
     g.setFont(font(Face::title, size * printScale).withExtraKerningFactor(0.01f));
     g.drawFittedText(t, r.reduced(1.0f, 0.0f).toNearestInt(), j, 2, 0.75f);
@@ -427,6 +495,10 @@ static juce::Path segment(float x0, float y0, float x1, float y1, float t)   /* 
 
 void drawSegWindow(juce::Graphics &g, juce::Rectangle<float> r)
 {
+    if (lcd::active) {                   /* the LCD: no window of its own, the glass is the display; a thin frame */
+        lcd::outline(g, r.expanded(2.0f), 1.0f, true, 2.0f);
+        return;
+    }
     using namespace juce;
     g.setColour(Colour(0xff0a0a0b));
     g.fillRoundedRectangle(r.expanded(3.0f), 3.0f);
@@ -471,6 +543,10 @@ void drawSegText(juce::Graphics &g, juce::Rectangle<float> r, const juce::String
         for (int s = 0; s < 7; s++) {
             segs[s].applyTransform(skew);
             bool lit = (cs[(size_t)i].first >> s) & 1;
+            if (lcd::active) {
+                lcd::fill(g, segs[s], lit);
+                continue;
+            }
             if (lit) {
                 g.setColour(col::segOn.withAlpha(0.28f));
                 g.strokePath(segs[s], PathStrokeType(t * 0.9f, PathStrokeType::mitered, PathStrokeType::rounded));
@@ -479,6 +555,12 @@ void drawSegText(juce::Graphics &g, juce::Rectangle<float> r, const juce::String
             g.fillPath(segs[s]);
         }
         auto dp = Rectangle<float>(t, t).withCentre({x + w + t * 0.55f, y + h - t * 0.5f});
+        if (lcd::active) {
+            juce::Path pp;
+            pp.addEllipse(dp);
+            lcd::fill(g, pp, cs[(size_t)i].second);
+            continue;
+        }
         g.setColour(cs[(size_t)i].second ? col::segOn : col::segOff);
         g.fillEllipse(dp);
     }
@@ -590,6 +672,10 @@ void drawSeg14Text(juce::Graphics &g, juce::Rectangle<float> r, const juce::Stri
             if (s >= 14 && !lit)
                 continue;
             segs[s].applyTransform(skew);
+            if (lcd::active) {
+                lcd::fill(g, segs[s], lit);
+                continue;
+            }
             if (lit) {
                 g.setColour(col::segOn.withAlpha(0.25f));
                 g.strokePath(segs[s], PathStrokeType(t * 0.8f, PathStrokeType::mitered, PathStrokeType::rounded));
@@ -598,6 +684,12 @@ void drawSeg14Text(juce::Graphics &g, juce::Rectangle<float> r, const juce::Stri
             g.fillPath(segs[s]);
         }
         auto dp = Rectangle<float>(t, t).withCentre({x + w + t * 0.7f, y + h - t * 0.5f});
+        if (lcd::active) {
+            juce::Path pp;
+            pp.addEllipse(dp);
+            lcd::fill(g, pp, cs[(size_t)i].second);
+            continue;
+        }
         g.setColour(cs[(size_t)i].second ? col::segOn : col::segOff);
         g.fillEllipse(dp);
     }
@@ -612,6 +704,29 @@ float textWidth(const juce::Font &f, const juce::String &t)
 
 void drawSection(juce::Graphics &g, juce::Rectangle<int> sr, const juce::String &title)
 {
+    if (lcd::active) {                   /* the LCD: a rounded frame, its name in the dot matrix set into its top line, left */
+        using namespace juce;
+        auto r = sr.toFloat().reduced(0.5f);
+        const float px = lcd::dotFor(11.0f * printScale * 0.80f), tw = juce::jmin(lcd::textWidth(title, px), r.getWidth() - 36.0f), rad = 7.0f;
+        const float gl = r.getX() + 12.0f, gr = gl + tw + 12.0f;
+        szoom::record(r, Rectangle<float>(gl, r.getY() - 10.0f, gr - gl, 20.0f));
+        Path p;
+        p.startNewSubPath(gr, r.getY());
+        p.lineTo(r.getRight() - rad, r.getY());
+        p.quadraticTo(r.getRight(), r.getY(), r.getRight(), r.getY() + rad);
+        p.lineTo(r.getRight(), r.getBottom() - rad);
+        p.quadraticTo(r.getRight(), r.getBottom(), r.getRight() - rad, r.getBottom());
+        p.lineTo(r.getX() + rad, r.getBottom());
+        p.quadraticTo(r.getX(), r.getBottom(), r.getX(), r.getBottom() - rad);
+        p.lineTo(r.getX(), r.getY() + rad);
+        p.quadraticTo(r.getX(), r.getY(), r.getX() + rad, r.getY());
+        p.lineTo(gl, r.getY());
+        Path st;
+        PathStrokeType(1.5f).createStrokedPath(st, p);
+        lcd::fill(g, st, true);
+        lcd::text(g, title.toUpperCase(), Rectangle<float>(gl + 6.0f, r.getY() - 10.0f, tw, 20.0f), px, Justification::centredLeft);
+        return;
+    }
     using namespace juce;
     auto r = sr.toFloat().reduced(0.5f);
     auto f = font(Face::title, 11.5f * printScale).withExtraKerningFactor(0.06f);
@@ -637,6 +752,20 @@ void drawSection(juce::Graphics &g, juce::Rectangle<int> sr, const juce::String 
 
 void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int seed)
 {
+    if (lcd::active) {                   /* the LCD's glass: lit brighter in the middle, darker to the edges */
+        using namespace juce;
+        juce::ignoreUnused(dots, seed);
+        g.setGradientFill(ColourGradient(lcd::glassCentre(), r.getCentreX(), r.getCentreY(), lcd::glassEdge(),
+                                         r.getX() - r.getWidth() * 0.08f, r.getY(), true));
+        g.fillRect(r);
+        for (float lx : {0.22f, 0.78f}) {  /* the backlight's two lamps, low behind the glass */
+            auto lc = Point<float>(r.getX() + r.getWidth() * lx, r.getBottom());
+            g.setGradientFill(ColourGradient((lcd::dark ? Colours::white : lcd::glassCentre()).withAlpha(lcd::dark ? 0.025f : 0.10f), lc.x, lc.y,
+                                             Colours::transparentWhite, lc.x + r.getWidth() * 0.25f, lc.y, true));
+            g.fillRect(r);
+        }
+        return;
+    }
     using namespace juce;
     if (rendered)                        /* (the desktop panel: a deep black) */
         g.setGradientFill(ColourGradient(Colour(0xff111113), 0.0f, r.getY(), Colour(0xff0a0a0b), 0.0f, r.getBottom(), false));
@@ -652,6 +781,15 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
 }
 void drawTag(juce::Graphics &g, juce::Rectangle<float> r)
 {
+    if (lcd::active) {                   /* the maker's tag, printed on the glass in the segments' colour */
+        const juce::Image &tg = get().tag;
+        if (tg.isNull())
+            return;
+        auto fit = juce::RectanglePlacement(juce::RectanglePlacement::centred).appliedTo(tg.getBounds().toFloat(), r);
+        g.setColour(lcd::seg().withAlpha(0.9f));
+        g.drawImage(tg, fit, juce::RectanglePlacement::stretchToFit, true);
+        return;
+    }
     const juce::Image &tag = get().tag;
     if (tag.isNull())
         return;
