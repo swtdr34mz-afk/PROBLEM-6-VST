@@ -5,6 +5,7 @@
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
 #include "ui/Render.h"
+#include "ui/Lcd.h"
 
 using namespace p67;
 
@@ -35,6 +36,11 @@ public:
         for (int i = 0; i < 5; i++) {
             auto it = item(i);
             drawLed(g, {it.getX() + 4.5f, it.getCentreY()}, 3.0f, panel.fx == i ? 1.0f : 0.0f);
+            if (lcd::active) {
+                lcd::text(g, juce::String(FX_NAME[i]).toUpperCase(), it.withTrimmedLeft(12.0f), lcd::dotFor(10.5f * 0.82f * p67::printScale),
+                          juce::Justification::centredLeft);
+                continue;
+            }
             g.setColour(col::legend);
             g.setFont(font(Face::label, 10.5f));
             g.drawText(FX_NAME[i], it.withTrimmedLeft(12.0f), juce::Justification::centredLeft, false);
@@ -176,8 +182,12 @@ public:
         juce::Path tri;
         float cx = b.getCentreX(), cy = b.getCentreY() + (down ? 0.5f : 0.0f), w = 3.2f, h = 3.6f;
         tri.addTriangle(cx - dir * w, cy - h, cx - dir * w, cy + h, cx + dir * w, cy);
-        g.setColour(col::legend.withAlpha(0.85f));
-        g.fillPath(tri);
+        if (lcd::active)
+            lcd::fill(g, tri, true);
+        else {
+            g.setColour(col::legend.withAlpha(0.85f));
+            g.fillPath(tri);
+        }
         drawLegend(g, dir < 0 ? "PREV" : "NEXT", lg, 9.5f);
     }
     void mouseDown(const juce::MouseEvent &) override
@@ -223,6 +233,13 @@ public:
         using namespace juce;
         auto r = getLocalBounds().toFloat();
         auto lg = r.removeFromBottom(14.0f);
+        if (lcd::active) {               /* the LCD: a key's frame with a W in it */
+            auto k = r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f);
+            drawKeycap(g, k, false, false, down, isMouseOver());
+            lcd::text(g, "W", k.reduced(6.0f).withHeight(k.getHeight() * 0.45f).translated(0.0f, 4.0f), 2.2f);
+            drawLegend(g, "WRITE", lg);
+            return;
+        }
         if (p67::rendered) {             /* (PROBLEM 6's own: a black key like the others, an amber bar on its face) */
             auto k = r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f);
             drawKeycap(g, k, false, false, down, isMouseOver(), true);
@@ -314,8 +331,12 @@ public:
         setRepaintsOnMouseActivity(true);
     }
     juce::Rectangle<float> cap() const { return getLocalBounds().toFloat().withTrimmedBottom(15.0f).withSizeKeepingCentre(32.0f, 17.0f); }
+    void setPress(std::function<void()> f) { onPress = std::move(f); }
+    void setLabel(std::function<juce::String()> f) { labelOf = std::move(f); }
     void paint(juce::Graphics &g) override
     {
+        if (labelOf)
+            label = labelOf();
         drawButtonLight(g, cap(), isOn(), down, isMouseOver());
         drawLegend(g, label, getLocalBounds().toFloat().removeFromBottom(15.0f), 9.0f);
     }
@@ -325,7 +346,8 @@ public:
             return;
         down = true;
         repaint();
-        onPress();
+        if (onPress)
+            onPress();
     }
     void mouseUp(const juce::MouseEvent &) override
     {
@@ -339,6 +361,7 @@ public:
 private:
     std::function<void()> onPress;
     std::function<bool()> isOn;
+    std::function<juce::String()> labelOf;
     bool down = false;
 };
 
@@ -480,6 +503,10 @@ const juce::Rectangle<int> LIGHT_AT(1152, 601, 62, 36), HQ_AT(1314, 601, 76, 36)
 Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
 {
     p67::printScale = 1.35f;             /* (the desktop panel's print: larger, readable at the window's usual size) */
+    lcd::active = true;                  /* PROBLEM 6's look on the desktop: the car stereo's LCD (ui/Lcd.h); its parts draw */
+    p67::rendered = false;               /* themselves, as segments (the MPC skin's renderer, mpc/skin/, makes no panel) */
+    lcd::dark = winsize::setting("PROBLEM-6", "lcdDark", 0.0) > 0.5;   /* (the LCD's mode and colour, as last left) */
+    lcd::colour = juce::jlimit(0, 2, (int)winsize::setting("PROBLEM-6", "lcdColour", 0.0));
     /* the graphics and the light as they were left (any instance) */
     rvart::setHQ(winsize::setting("PROBLEM-6", "hq", 1.0) > 0.5);
     {
@@ -498,12 +525,34 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     tens = proc.getCurrentProgram() / 10;
     build();
     /* PHONE: the phone remote's QR code, under the swtdr34mz badge */
-    phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
-    phone->setBounds(1394, 588, 98, 26);
-    addAndMakeVisible(*phone);
+    makePhone();
     /* PROBLEM 6's own: LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower
      * computers) */
-    {
+    if (lcd::active) {                   /* the LCD's: MODE (LIGHT / DARK) and COLOR (three each), kept for every instance */
+        auto keep = [] { winsize::remember("PROBLEM-6", {{"lcdDark", lcd::dark ? 1.0 : 0.0}, {"lcdColour", (double)lcd::colour}}); };
+        auto *mb = new LookButton(lcd::dark ? "DARK" : "LIGHT", nullptr, [] { return lcd::dark; });
+        mb->setPress([this, mb, keep] {
+            lcd::dark = !lcd::dark;
+            mb->label = lcd::dark ? "DARK" : "LIGHT";
+            keep();
+            makePhone();
+            redrawPanel();
+        });
+        controls.add(mb);
+        addAndMakeVisible(mb);
+        mb->setBounds(LIGHT_AT);
+        auto *cb = new LookButton(juce::String("COLOR ") + lcd::colourName(lcd::dark, lcd::colour), nullptr, [] { return false; });
+        cb->setPress([this, cb, keep] {
+            lcd::colour = (lcd::colour + 1) % 3;
+            keep();
+            makePhone();
+            redrawPanel();
+        });
+        cb->setLabel([] { return juce::String("COLOR ") + lcd::colourName(lcd::dark, lcd::colour); });
+        controls.add(cb);
+        addAndMakeVisible(cb);
+        cb->setBounds(HQ_AT);
+    } else {
         auto *lb = new LookButton("LIGHT", [this] { openLight(); }, [] { return false; });
         controls.add(lb);
         addAndMakeVisible(lb);
@@ -522,6 +571,21 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     }
     selectFx(fx);
     startTimerHz(15);
+}
+
+/* PHONE: the phone remote's QR code, under the swtdr34mz badge; on the LCD a flat key in the segments' colour (made
+ * again when the colour changes) */
+void Prophet67Panel::makePhone()
+{
+    if (phone)
+        removeChildComponent(phone.get());
+    if (lcd::active)
+        phone = proc.remote.makeButton(lcd::seg(), lcd::seg().withAlpha(lcd::dark ? 0.10f : 0.12f), swtd::remote::Remote::Style::flat,
+                                       juce::Font(juce::FontOptions(14.0f)));
+    else
+        phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
+    phone->setBounds(1394, 588, 98, 26);
+    addAndMakeVisible(*phone);
 }
 
 Prophet67Panel::~Prophet67Panel()
@@ -819,6 +883,49 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
 {
     using namespace juce;
     auto all = Rectangle<float>(0.0f, 0.0f, (float)W, (float)H);
+    if (lcd::active) {                   /* the car stereo: a black soft-touch bezel, the glass in it, the frames and legends on it */
+        g.setGradientFill(ColourGradient(Colour(0xff23242a), 0.0f, 0.0f, Colour(0xff121316), 0.0f, (float)H, false));
+        g.fillRect(all);
+        Random rnd(6);
+        for (int i = 0; i < 6000; i++) {
+            float x = rnd.nextFloat() * (float)W, y = rnd.nextFloat() * (float)H;
+            g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(0.04f + 0.04f * rnd.nextFloat()));
+            g.fillRect(x, y, 1.0f, 1.0f);
+        }
+        for (float sx : {20.0f, (float)W - 20.0f})   /* the bezel's screws */
+            for (float sy : {60.0f, (float)H - 60.0f}) {
+                g.setColour(Colour(0xff0a0a0b));
+                g.fillEllipse(sx - 7.0f, sy - 7.0f, 14.0f, 14.0f);
+                g.setGradientFill(ColourGradient(Colour(0xff5a5c62), sx - 3.0f, sy - 3.0f, Colour(0xff1c1d20), sx + 5.0f, sy + 5.0f, true));
+                g.fillEllipse(sx - 5.5f, sy - 5.5f, 11.0f, 11.0f);
+                g.setColour(Colour(0xff0e0e10));
+                g.drawLine(sx - 3.5f, sy, sx + 3.5f, sy, 1.6f);
+                g.drawLine(sx, sy - 3.5f, sx, sy + 3.5f, 1.6f);
+            }
+        auto glass = Rectangle<float>(40.0f, 3.0f, (float)W - 80.0f, (float)H - 6.0f);
+        g.setColour(Colour(0xff050505));
+        g.fillRoundedRectangle(glass.expanded(5.0f), 9.0f);
+        g.setColour(Colours::white.withAlpha(0.07f));
+        g.drawRoundedRectangle(glass.expanded(5.5f), 9.5f, 1.0f);
+        {
+            Graphics::ScopedSaveState ss(g);
+            Path clip;
+            clip.addRoundedRectangle(glass, 6.0f);
+            g.reduceClipRegion(clip);
+            drawPanelFace(g, glass, 0);
+            for (auto &sec : sections)
+                paintSection(g, sec);
+            drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 112.0f, 14.0f));
+            drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
+            drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
+            /* the glass's inner shadow at its edges */
+            for (int i = 0; i < 8; i++) {
+                g.setColour(Colours::black.withAlpha(0.06f));
+                g.drawRoundedRectangle(glass.reduced((float)i), 6.0f, 1.0f);
+            }
+        }
+        return;
+    }
     auto panel = all.reduced(40.0f, 0.0f);
     drawPanelFace(g, panel, 9000);
     rvart::lampFalloff(g, panel);
@@ -919,6 +1026,22 @@ void Prophet67Panel::openLight()
 void Prophet67Panel::paintOverChildren(juce::Graphics &g)
 {
     using juce::Colour;
+    if (lcd::active) {                   /* the glass: the room's reflection, a soft band across it (a hint, it does not hide) */
+        auto gl = juce::Rectangle<float>(40.0f, 3.0f, (float)W - 80.0f, (float)H - 6.0f);
+        juce::Graphics::ScopedSaveState ss(g);
+        juce::Path clip;
+        clip.addRoundedRectangle(gl, 6.0f);
+        g.reduceClipRegion(clip);
+        juce::Path band;
+        band.addQuadrilateral(gl.getX() + gl.getWidth() * 0.60f, gl.getY(), gl.getX() + gl.getWidth() * 0.69f, gl.getY(),
+                              gl.getX() + gl.getWidth() * 0.55f, gl.getBottom(), gl.getX() + gl.getWidth() * 0.46f, gl.getBottom());
+        g.setColour(juce::Colours::white.withAlpha(lcd::dark ? 0.018f : 0.05f));
+        g.fillPath(band);
+        g.setGradientFill(juce::ColourGradient(juce::Colours::white.withAlpha(lcd::dark ? 0.03f : 0.09f), gl.getX(), gl.getY(),
+                                               juce::Colours::transparentWhite, gl.getX() + gl.getWidth() * 0.35f, gl.getY() + gl.getHeight() * 0.6f, false));
+        g.fillRect(gl);
+        return;
+    }
     const auto &L = rvart::light();
     const auto r = juce::Rectangle<float>(0, 0, (float)W, (float)H);
     const float m = juce::jmin(1.0f, std::hypot(L.u, L.v));
@@ -1096,8 +1219,6 @@ void Prophet67Panel::loadP6()
 /* ============================================================================== the editor === */
 Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
-    p67::rendered = true;                /* (PROBLEM 6's own look on the desktop: the knobs and buttons rendered with the panel;
-                                          * the MPC skin's renderer, mpc/skin/, makes no editor and keeps the drawn look) */
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, Prophet67Panel::W, Prophet67Panel::H);
     zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a section's name) */

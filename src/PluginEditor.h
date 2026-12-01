@@ -23,6 +23,7 @@ public:
 
     Prophet67Processor &proc;
     std::unique_ptr<juce::Component> phone;
+    void makePhone();
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections();
     int fx = 0;                          /* the effect EFFECTS shows (SELECT) */
