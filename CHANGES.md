@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.6.0
+- A new look of its own: a slate-blue anodised panel with brushed end plates, recessed sections with amber name labels, machined aluminium knobs with a knurled side (each one slightly different), amber lights and teal vacuum-fluorescent displays.
+
 ## 1.5.3
 <!-- no-announce -->
 - Texts tidied up: README and MPC description use the name PROBLEM 6 throughout.
