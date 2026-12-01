@@ -469,7 +469,7 @@ void Prophet67Panel::build()
                    {K(l ? P_L2_RATE : P_LFO_RATE, "FREQUENCY"), K(l ? P_L2_SYNC : P_L1_SYNC, "SYNC"),
                     L(P(l ? P_L2_SHAPE : P_LFO_SHAPE), {"Triangle", "Sawtooth", "Ramp", "Square", "Random"}, 64),
                     K(l ? P_L2_AMT : P_LFO_AMT, "INITIAL AMT"),
-                    L(P(l ? P_L2_DEST : P_LFO_DEST), {"Freq 1+2", "Freq 1", "Freq 2", "PW 1+2", "Low-pass", "High-pass", "Amp"}, 66, 10.5f),
+                    L(P(l ? P_L2_DEST : P_LFO_DEST), {"Freq 1+2", "Freq 1", "Freq 2", "PW 1+2", "Low-pass", "High-pass", "Amp"}, 70, 11.8f),
                     B(P(l ? P_L2_RETRIG : P_L1_RETRIG), "RETRIG")}};
     };
     row(148, {
@@ -484,7 +484,7 @@ void Prophet67Panel::build()
         lfo(0),
         lfo(1),
         {"AFTERTOUCH", {K(P_AT_AMT, "AMOUNT"), K(P_AT_CURVE, "CURVE"), K(P_AT_SMOOTH, "SMOOTH"), K(P_AT_DEST, "DEST"),
-                        L(P(P_AT_DEST), {"Off", "Filter", "Swell", "Power", "Vibrato", "LFO 1", "Pitch", "Poly Mod"}, 66, 10.0f)}},
+                        L(P(P_AT_DEST), {"Off", "Filter", "Swell", "Power", "Vibrato", "LFO 1", "Pitch", "Poly Mod"}, 70, 11.2f)}},
     });
 
     /* ---- row 3: OSCILLATOR 1, OSCILLATOR 2, LOW SPLIT, FILTER ENVELOPE ---- */
