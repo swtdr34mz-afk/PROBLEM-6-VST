@@ -421,7 +421,7 @@ void drawKeycap(juce::Graphics &g, juce::Rectangle<float> r, bool led, bool hasL
 void drawLegend(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, float size, juce::Justification j)
 {
     if (lcd::active) {                   /* the LCD: the 5x7 dot matrix */
-        lcd::text(g, t.toUpperCase(), r.reduced(2.0f, 0.0f), lcd::dotFor(size * printScale * 0.80f), j);
+        lcd::text(g, t.toUpperCase(), r.reduced(2.0f, 0.0f), size >= 11.0f ? 1.35f : size >= 10.0f ? 1.15f : 1.05f, j);   /* (one print size for all legends) */
         return;
     }
     g.setColour(col::legend);

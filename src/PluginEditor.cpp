@@ -525,9 +525,7 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     tens = proc.getCurrentProgram() / 10;
     build();
     /* PHONE: the phone remote's QR code, under the swtdr34mz badge */
-    phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
-    phone->setBounds(1394, 588, 98, 26);
-    addAndMakeVisible(*phone);
+    makePhone();
     /* PROBLEM 6's own: LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower
      * computers) */
     if (lcd::active) {                   /* the LCD's: MODE (LIGHT / DARK) and COLOR (three each), kept for every instance */
@@ -537,6 +535,7 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
             lcd::dark = !lcd::dark;
             mb->label = lcd::dark ? "DARK" : "LIGHT";
             keep();
+            makePhone();
             redrawPanel();
         });
         controls.add(mb);
@@ -546,6 +545,7 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
         cb->setPress([this, cb, keep] {
             lcd::colour = (lcd::colour + 1) % 3;
             keep();
+            makePhone();
             redrawPanel();
         });
         cb->setLabel([] { return juce::String("COLOR ") + lcd::colourName(lcd::dark, lcd::colour); });
@@ -571,6 +571,21 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     }
     selectFx(fx);
     startTimerHz(15);
+}
+
+/* PHONE: the phone remote's QR code, under the swtdr34mz badge; on the LCD a flat key in the segments' colour (made
+ * again when the colour changes) */
+void Prophet67Panel::makePhone()
+{
+    if (phone)
+        removeChildComponent(phone.get());
+    if (lcd::active)
+        phone = proc.remote.makeButton(lcd::seg(), lcd::seg().withAlpha(lcd::dark ? 0.10f : 0.12f), swtd::remote::Remote::Style::flat,
+                                       juce::Font(juce::FontOptions(14.0f)));
+    else
+        phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
+    phone->setBounds(1394, 588, 98, 26);
+    addAndMakeVisible(*phone);
 }
 
 Prophet67Panel::~Prophet67Panel()

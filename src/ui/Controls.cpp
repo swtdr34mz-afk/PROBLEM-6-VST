@@ -114,7 +114,7 @@ void Knob::paint(juce::Graphics &g)
         wave(c.getPointOnCircumference(R * 0.92f, 4.40f), 0);
         wave(c.getPointOnCircumference(R * 0.86f, 0.0f), 1);
         wave(c.getPointOnCircumference(R * 0.92f, 1.88f), 2);
-        d *= 0.74f;
+        d *= lcd::active ? 0.64f : 0.74f;   /* (the LCD's ring is wider: clear of the waves) */
     }
     auto k = r.withSizeKeepingCentre(d, d).toNearestInt();
     if (rendered) {                      /* (its scale and body are in the panel's picture: here only its line) */
@@ -225,7 +225,10 @@ void Button::paint(juce::Graphics &g)
                 g.setFont(font(Face::label, 8.5f * printScale));
                 g.drawText(leds[i], c.withTrimmedBottom(7.0f), juce::Justification::centredBottom, false);
             }
-            drawLed(g, {c.getCentreX(), c.getBottom() - 3.0f}, 2.6f, (value >> i) & 1 ? 1.0f : 0.0f);
+            if (lcd::active)                 /* (on the LCD a small square under its name) */
+                lcd::fillRect(g, juce::Rectangle<float>(5.0f, 5.0f).withCentre({c.getCentreX(), c.getBottom() - 3.0f}), (value >> i) & 1);
+            else
+                drawLed(g, {c.getCentreX(), c.getBottom() - 3.0f}, 2.6f, (value >> i) & 1 ? 1.0f : 0.0f);
         }
     }
     if (key) {
