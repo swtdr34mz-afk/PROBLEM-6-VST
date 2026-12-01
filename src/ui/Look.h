@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
-/* The look of a Prophet-6: a charcoal panel with white legends and white section frames (the name set in the frame's
- * top line), black knurled knobs with a white line, small dark buttons that light red, round red LEDs, red
- * seven-segment displays, walnut end cheeks, light grey program buttons and an ivory keyboard. The fonts are embedded
+/* PROBLEM 6's look, its own: a slate-blue anodised face with a lamp's sheen in one corner, recessed section plates
+ * with amber name labels, graphite soft-touch knobs (each a little different) with an amber line, rubber buttons
+ * lighting amber, round amber LEDs, teal vacuum-fluorescent displays, graphite program keys and brushed aluminium end
+ * plates. The fonts are embedded
  * (Fira Sans, Anonymous Pro: SIL OFL, fonts/). */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -11,9 +12,11 @@ namespace p67
 {
 namespace col
 {
-const juce::Colour panelTop{0xff252629}, panelBottom{0xff1c1d1f}, frame{0xffd8d7d2}, legend{0xfff1f0ea},
-    dim{0xffa9a9a4}, redLed{0xffff2d1c}, ledOff{0xff4a1612}, segOn{0xffff2a18}, segOff{0xff3a0d0a},
-    buttonTop{0xff2a2b2e}, buttonBottom{0xff121315}, progButton{0xffc3c3be};
+/* PROBLEM 6's own look: a slate-blue anodised face, sections as recessed plates with an amber label, graphite knobs
+ * with an amber line, amber lights and teal vacuum-fluorescent displays, brushed end plates */
+const juce::Colour panelTop{0xff323a43}, panelBottom{0xff262c33}, frame{0xff8e959e}, legend{0xffece8de},
+    dim{0xff9aa1a8}, accent{0xffffa53c}, accentDeep{0xffd8701c}, redLed{0xffffa53c}, ledOff{0xff3d2a14},
+    segOn{0xff52f5dc}, segOff{0xff0f2b28}, buttonTop{0xff3a4048}, buttonBottom{0xff1c2025}, progButton{0xff59616b};
 }
 
 enum class Face { label, title, logo, mono };

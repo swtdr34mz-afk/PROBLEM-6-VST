@@ -204,7 +204,7 @@ private:
     bool down = false;
 };
 
-/* WRITE: the red key; asks a name, keeps the sound as a program of your own */
+/* WRITE: the amber key; asks a name, keeps the sound as a program of your own */
 class WriteKey : public juce::Component
 {
 public:
@@ -218,17 +218,17 @@ public:
         g.setColour(Colour(0xff050505));
         g.fillRoundedRectangle(key.expanded(2.5f), 3.5f);
         float split = key.getY() + key.getHeight() * 0.64f;
-        g.setGradientFill(ColourGradient(Colour(0xffb81d12), key.getX(), split, Colour(0xff8e140c), key.getX(), key.getBottom(), false));
+        g.setGradientFill(ColourGradient(col::accentDeep, key.getX(), split, Colour(0xffa8520f), key.getX(), key.getBottom(), false));
         g.fillRoundedRectangle(key.withTop(split - 3.0f), 2.0f);
-        g.setGradientFill(ColourGradient(Colour(0xffe8392a), key.getX(), key.getY(), Colour(0xffcc2a1c), key.getX(), split, false));
+        g.setGradientFill(ColourGradient(Colour(0xffffb455), key.getX(), key.getY(), col::accent, key.getX(), split, false));
         g.fillRoundedRectangle(key.withBottom(split), 2.0f);
         g.setColour(Colours::white.withAlpha(0.35f));
         g.drawLine(key.getX() + 1.5f, split, key.getRight() - 1.5f, split, 1.0f);
         g.drawLine(key.getX() + 2.0f, key.getY() + 0.8f, key.getRight() - 2.0f, key.getY() + 0.8f, 1.0f);
         auto c = Point<float>(key.getCentreX(), key.getY() + (split - key.getY()) * 0.42f);
-        g.setColour(Colour(0xff5a0c07));
+        g.setColour(Colour(0xff6a3608));
         g.fillEllipse(Rectangle<float>(11.0f, 11.0f).withCentre(c));
-        g.setColour(Colour(0xff9a1a10));
+        g.setColour(Colour(0xffb5600f));
         g.fillEllipse(Rectangle<float>(8.0f, 8.0f).withCentre(c));
         if (isMouseOver() && !down) {
             g.setColour(Colours::white.withAlpha(0.07f));
@@ -570,27 +570,41 @@ juce::String Prophet67Panel::fxValueText() const
 }
 
 /* ------------------------------------------------------------------------------ painting --- */
-static void paintWood(juce::Graphics &g, juce::Rectangle<float> r, int seed)
+/* an end plate: brushed aluminium, darkened, with two hex screws */
+static void paintEndPlate(juce::Graphics &g, juce::Rectangle<float> r, int seed)
 {
     using namespace juce;
-    ColourGradient base(Colour(0xff3a1f10), r.getX(), 0.0f, Colour(0xff3a1f10), r.getRight(), 0.0f, false);
-    base.addColour(0.4, Colour(0xff6a3c1f));
-    base.addColour(0.7, Colour(0xff57311a));
+    ColourGradient base(Colour(0xff2a2e33), r.getX(), 0.0f, Colour(0xff1a1d21), r.getRight(), 0.0f, false);
+    base.addColour(0.35, Colour(0xff4a5058));
+    base.addColour(0.55, Colour(0xff353a41));
     g.setGradientFill(base);
     g.fillRect(r);
     Random rnd(seed);
-    for (int i = 0; i < 30; i++) {
-        float x0 = r.getX() + rnd.nextFloat() * r.getWidth(), amp = 1.0f + rnd.nextFloat() * 3.5f,
-              f = 0.004f + rnd.nextFloat() * 0.01f, ph = rnd.nextFloat() * 6.28f;
-        Path p;
-        p.startNewSubPath(x0, r.getY());
-        for (float y = r.getY(); y <= r.getBottom(); y += 12.0f)
-            p.lineTo(x0 + amp * std::sin(y * f + ph) + 1.2f * std::sin(y * f * 3.7f + ph * 2.0f), y);
-        bool dark = rnd.nextFloat() < 0.7f;
-        g.setColour(dark ? Colour(0xff1e0f06).withAlpha(0.16f + 0.2f * rnd.nextFloat())
-                         : Colour(0xff9a6a42).withAlpha(0.10f + 0.12f * rnd.nextFloat()));
-        g.strokePath(p, PathStrokeType(0.5f + rnd.nextFloat() * 1.6f));
+    for (int i = 0; i < 260; i++) {                  /* brushed along its length */
+        float x = r.getX() + rnd.nextFloat() * r.getWidth();
+        g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(0.03f + 0.05f * rnd.nextFloat()));
+        float y0 = r.getY() + rnd.nextFloat() * r.getHeight();
+        g.fillRect(x, y0, 0.7f, r.getHeight() * (0.2f + 0.6f * rnd.nextFloat()));
     }
+    for (float fy : {0.12f, 0.88f}) {                /* the screws */
+        auto c = Point<float>(r.getCentreX(), r.getY() + r.getHeight() * fy);
+        float sr = 6.0f;
+        g.setColour(Colours::black.withAlpha(0.6f));
+        g.fillEllipse(Rectangle<float>(sr * 2.3f, sr * 2.3f).withCentre(c.translated(0.6f, 1.0f)));
+        g.setGradientFill(ColourGradient(Colour(0xffb9bec4), c.x - sr * 0.6f, c.y - sr * 0.6f, Colour(0xff3c4148), c.x + sr, c.y + sr, true));
+        g.fillEllipse(Rectangle<float>(sr * 2.0f, sr * 2.0f).withCentre(c));
+        Path hex;
+        float rot = rnd.nextFloat() * 1.0f;
+        for (int k = 0; k < 6; k++) {
+            auto p = c.getPointOnCircumference(sr * 0.48f, rot + MathConstants<float>::twoPi * (float)k / 6.0f);
+            if (k == 0) hex.startNewSubPath(p); else hex.lineTo(p);
+        }
+        hex.closeSubPath();
+        g.setColour(Colour(0xff15181b));
+        g.fillPath(hex);
+    }
+    g.setColour(Colours::black.withAlpha(0.5f));
+    g.drawRect(r, 1.0f);
 }
 
 void Prophet67Panel::paintSection(juce::Graphics &g, const Section &s) { drawSection(g, s.r, s.title); }
@@ -602,8 +616,8 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
     auto panel = all.reduced(40.0f, 0.0f);
     drawPanelFace(g, panel, 9000);
 
-    paintWood(g, all.withWidth(40.0f), 1);
-    paintWood(g, all.withLeft((float)W - 40.0f), 2);
+    paintEndPlate(g, all.withWidth(40.0f), 1);
+    paintEndPlate(g, all.withLeft((float)W - 40.0f), 2);
     for (float x : {40.0f, (float)W - 40.0f}) {
         bool left = x < 100.0f;
         g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.5f), x, 0.0f, Colours::transparentBlack, x + (left ? 10.0f : -10.0f), 0.0f, false));
