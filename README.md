@@ -1,6 +1,6 @@
 # PROBLEM 6 — plugin
 
-**PROBLEM 6** (until version 1.0.8 called PROPHET 67): the [PROPHET 67](https://github.com/swtdr34mz-afk/PROPHET-67) polysynth for the M-VAVE FM-1, on the computer: a
+**PROBLEM 6** (renamed in 1.1.0): the [PROBLEM 6](https://github.com/swtdr34mz-afk/PROBLEM-6) polysynth for the M-VAVE FM-1, on the computer: a
 **VST3** for Windows and the Mac, an **AU** for the Mac (Logic, GarageBand, and Ableton Live if you prefer it), and a
 **standalone app** for both. By **swtdr34mz**.
 
@@ -54,9 +54,9 @@ Läuft auf Apple Silicon und Intel (macOS 10.13 und neuer), Windows 10/11 64-bit
 
 ## On the MPC
 
-PROPHET 67 also runs on Akai MPC standalone hardware (MPC XL, Live III, and the 32-bit MPCs), built with Akai's MPC
+PROBLEM 6 also runs on Akai MPC standalone hardware (MPC XL, Live III, and the 32-bit MPCs), built with Akai's MPC
 Plugin SDK from the same engine: `mpc/` (the plugin's README: `mpc/plugin/README.md`). Download: Actions → the
-newest run → Artifacts → **PROPHET67-MPC**; copy its folder into `VST2 Plugins` on a drive of the MPC (MPC OS 3.10.1
+newest run → Artifacts → **PROBLEM6-MPC**; copy its folder into `VST2 Plugins` on a drive of the MPC (MPC OS 3.10.1
 or later, Preferences → Enhancements (Beta) → Enable Enhancements and External Plugin Support).
 
 ## In the plugin
