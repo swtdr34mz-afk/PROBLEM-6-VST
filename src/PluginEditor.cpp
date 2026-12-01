@@ -4,6 +4,7 @@
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
+#include "ui/Render.h"
 
 using namespace p67;
 
@@ -25,10 +26,11 @@ public:
     explicit FxSelect(Prophet67Panel &p) : panel(p) { setRepaintsOnMouseActivity(true); }
     void paint(juce::Graphics &g) override
     {
-        auto r = getLocalBounds().toFloat();
-        auto b = r.removeFromLeft((float)BW);
-        auto lg = b.removeFromBottom(14.0f);
-        drawButton(g, b.withSizeKeepingCentre(36.0f, 19.0f).withY(b.getY() + 34.0f), false, down, isMouseOver());
+        auto lg = getLocalBounds().toFloat().removeFromLeft((float)BW).removeFromBottom(14.0f);
+        if (p67::rendered)               /* (its body is in the panel's picture) */
+            drawButtonLight(g, cap(), false, down, isMouseOver());
+        else
+            drawButton(g, cap(), false, down, isMouseOver());
         drawLegend(g, "SELECT", lg);
         for (int i = 0; i < 5; i++) {
             auto it = item(i);
@@ -53,6 +55,13 @@ public:
     {
         down = false;
         repaint();
+    }
+
+    juce::Rectangle<float> cap() const
+    {
+        auto b = getLocalBounds().toFloat().removeFromLeft((float)BW);
+        b.removeFromBottom(14.0f);
+        return b.withSizeKeepingCentre(36.0f, 19.0f).withY(b.getY() + 34.0f);
     }
 
 private:
@@ -204,7 +213,7 @@ private:
     bool down = false;
 };
 
-/* WRITE: the amber key; asks a name, keeps the sound as a program of your own */
+/* WRITE: the red key; asks a name, keeps the sound as a program of your own */
 class WriteKey : public juce::Component
 {
 public:
@@ -214,21 +223,30 @@ public:
         using namespace juce;
         auto r = getLocalBounds().toFloat();
         auto lg = r.removeFromBottom(14.0f);
+        if (p67::rendered) {             /* (PROBLEM 6's own: a black key like the others, an amber bar on its face) */
+            auto k = r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f);
+            drawKeycap(g, k, false, false, down, isMouseOver(), true);
+            auto kk = k.translated(0.0f, down ? 1.2f : 0.0f);
+            g.setColour(col::accent);
+            g.fillRoundedRectangle(Rectangle<float>(kk.getWidth() * 0.5f, 3.0f).withCentre({kk.getCentreX(), kk.getY() + kk.getHeight() * 0.3f}), 1.0f);
+            drawLegend(g, "WRITE", lg);
+            return;
+        }
         auto key = r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f).translated(0.0f, down ? 1.2f : 0.0f);
         g.setColour(Colour(0xff050505));
         g.fillRoundedRectangle(key.expanded(2.5f), 3.5f);
         float split = key.getY() + key.getHeight() * 0.64f;
-        g.setGradientFill(ColourGradient(col::accentDeep, key.getX(), split, Colour(0xffa8520f), key.getX(), key.getBottom(), false));
+        g.setGradientFill(ColourGradient(Colour(0xffb81d12), key.getX(), split, Colour(0xff8e140c), key.getX(), key.getBottom(), false));
         g.fillRoundedRectangle(key.withTop(split - 3.0f), 2.0f);
-        g.setGradientFill(ColourGradient(Colour(0xffffb455), key.getX(), key.getY(), col::accent, key.getX(), split, false));
+        g.setGradientFill(ColourGradient(Colour(0xffe8392a), key.getX(), key.getY(), Colour(0xffcc2a1c), key.getX(), split, false));
         g.fillRoundedRectangle(key.withBottom(split), 2.0f);
         g.setColour(Colours::white.withAlpha(0.35f));
         g.drawLine(key.getX() + 1.5f, split, key.getRight() - 1.5f, split, 1.0f);
         g.drawLine(key.getX() + 2.0f, key.getY() + 0.8f, key.getRight() - 2.0f, key.getY() + 0.8f, 1.0f);
         auto c = Point<float>(key.getCentreX(), key.getY() + (split - key.getY()) * 0.42f);
-        g.setColour(Colour(0xff6a3608));
+        g.setColour(Colour(0xff5a0c07));
         g.fillEllipse(Rectangle<float>(11.0f, 11.0f).withCentre(c));
-        g.setColour(Colour(0xffb5600f));
+        g.setColour(Colour(0xff9a1a10));
         g.fillEllipse(Rectangle<float>(8.0f, 8.0f).withCentre(c));
         if (isMouseOver() && !down) {
             g.setColour(Colours::white.withAlpha(0.07f));
@@ -285,12 +303,195 @@ private:
     bool down = false;
 };
 
+/* ------------------------------------------------------------- LIGHT and GRAPHICS HQ's buttons --- */
+/* PROBLEM 6's own: a button whose body is rendered with the panel, its legend printed under it */
+class LookButton : public juce::Component
+{
+public:
+    LookButton(juce::String name, std::function<void()> press, std::function<bool()> on) : onPress(std::move(press)), isOn(std::move(on))
+    {
+        label = std::move(name);
+        setRepaintsOnMouseActivity(true);
+    }
+    juce::Rectangle<float> cap() const { return getLocalBounds().toFloat().withTrimmedBottom(15.0f).withSizeKeepingCentre(32.0f, 17.0f); }
+    void paint(juce::Graphics &g) override
+    {
+        drawButtonLight(g, cap(), isOn(), down, isMouseOver());
+        drawLegend(g, label, getLocalBounds().toFloat().removeFromBottom(15.0f), 9.0f);
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+        down = true;
+        repaint();
+        onPress();
+    }
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        down = false;
+        repaint();
+    }
+    bool lit() const { return isOn(); }
+    swtd::Found tip() { swtd::Found f; f.label = label; return f; }
+    juce::String label;
+
+private:
+    std::function<void()> onPress;
+    std::function<bool()> isOn;
+    bool down = false;
+};
+
+/* ------------------------------------------------------------------------- LIGHT's window --- */
+/* the lamp's place (drag it over the small panel; a double-click: the scene's own place), SCENE (STUDIO, DAYLIGHT,
+ * EVENING, STAGE, NIGHT), WARM / COOL and SOFT / HARD */
+class LightPad : public juce::Component
+{
+public:
+    explicit LightPad(Prophet67Panel &p) : panel(p)
+    {
+        setSize(300, 196);
+        scene.setButtonText("SCENE");
+        scene.onClick = [this] {
+            panel.applyLight(rvart::scene((rvart::light().scene + 1) % rvart::NSCENES), true);
+            sync();
+        };
+        addAndMakeVisible(scene);
+        for (auto *sl : {&warm, &hard}) {
+            sl->setSliderStyle(juce::Slider::LinearHorizontal);
+            sl->setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+            sl->setRange(0.0, 1.0);
+            addAndMakeVisible(*sl);
+        }
+        warm.onValueChange = [this] {
+            if (syncing) return;
+            auto l = rvart::light();
+            l.warm = 1.0f - 2.0f * (float)warm.getValue();
+            l.custom = true;
+            panel.applyLight(l, false);
+            repaint();
+        };
+        hard.onDragEnd = [this] {
+            auto l = rvart::light();
+            l.hard = (float)hard.getValue();
+            l.custom = true;
+            panel.applyLight(l, true);
+            repaint();
+        };
+        sync();
+    }
+    void resized() override
+    {
+        scene.setBounds(176, 22, 112, 28);
+        warm.setBounds(176, 86, 112, 22);
+        hard.setBounds(176, 140, 112, 22);
+    }
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        g.fillAll(Colour(0xff111214));
+        g.setColour(p67::col::legend);
+        g.setFont(p67::font(p67::Face::title, 13.0f));
+        g.drawText("LAMP", pad().withHeight(16.0f).translated(0.0f, -18.0f), Justification::centred, false);
+        g.drawText(juce::String(rvart::sceneName(rvart::light().scene)) + (rvart::light().custom ? " *" : ""),
+                   Rectangle<float>(176.0f, 54.0f, 112.0f, 16.0f), Justification::centred, false);
+        g.drawText("WARM / COOL", Rectangle<float>(176.0f, 70.0f, 112.0f, 16.0f), Justification::centred, false);
+        g.drawText("SOFT / HARD", Rectangle<float>(176.0f, 124.0f, 112.0f, 16.0f), Justification::centred, false);
+        auto r = pad();
+        g.setGradientFill(ColourGradient(Colour(0xff15171b), r.getX(), r.getY(), Colour(0xff23262c), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle(r, 6.0f);
+        g.setColour(Colours::black);
+        g.drawRoundedRectangle(r, 6.0f, 1.0f);
+        const auto c = r.getCentre();
+        const float R = r.getWidth() * 0.42f;
+        g.setColour(Colour(0x30dbe9f2));
+        g.drawEllipse(c.x - R, c.y - R, 2 * R, 2 * R, 0.8f);
+        auto mini = Rectangle<float>(R * 1.3f, R * 1.3f * (float)Prophet67Panel::H / (float)Prophet67Panel::W).withCentre(c);
+        const auto &L = rvart::light();
+        float u = dragging ? at.x : L.u, v = dragging ? at.y : L.v;
+        float m = jmin(1.0f, std::hypot(u, v));
+        g.setColour(Colour(0x90000000));
+        g.fillRoundedRectangle(mini.translated(-u * (2.0f + 5.0f * m), -v * (2.0f + 5.0f * m)).expanded(0.5f), 1.5f);
+        g.setColour(Colour(0xff26262a));
+        g.fillRoundedRectangle(mini, 1.5f);
+        g.setColour(Colour(0xff4a4c52));
+        g.fillRect(mini.withWidth(3.0f));
+        g.fillRect(mini.withLeft(mini.getRight() - 3.0f));
+        auto lp = c + Point<float>(u, v) * R;
+        Colour lc = L.warm >= 0 ? Colours::white.interpolatedWith(Colour(0xffffb060), L.warm) : Colours::white.interpolatedWith(Colour(0xff8cc4ff), -L.warm);
+        g.setGradientFill(ColourGradient(lc.withAlpha(0.55f), lp.x, lp.y, lc.withAlpha(0.0f), lp.x + 12.0f + 6.0f * (1.0f - L.hard), lp.y, true));
+        g.fillEllipse(lp.x - 18, lp.y - 18, 36, 36);
+        g.setColour(lc);
+        g.fillEllipse(lp.x - 3.5f, lp.y - 3.5f, 7.0f, 7.0f);
+    }
+    void mouseDown(const juce::MouseEvent &e) override { move(e.position); }
+    void mouseDrag(const juce::MouseEvent &e) override { move(e.position); }
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        if (!dragging) return;
+        dragging = false;
+        auto l = rvart::light();
+        l.u = at.x;
+        l.v = at.y;
+        l.custom = true;
+        panel.applyLight(l, true);
+        repaint();
+    }
+    void mouseDoubleClick(const juce::MouseEvent &) override
+    {
+        dragging = false;
+        panel.applyLight(rvart::scene(rvart::light().scene), true);
+        sync();
+    }
+
+private:
+    juce::Rectangle<float> pad() const { return {12.0f, 28.0f, 150.0f, 150.0f}; }
+    void move(juce::Point<float> p)
+    {
+        if (!pad().contains(p) && !dragging) return;
+        auto r = pad();
+        auto q = (p - r.getCentre()) / (r.getWidth() * 0.42f);
+        float m = std::hypot(q.x, q.y);
+        if (m > 1.0f) q = q / m;
+        at = q;
+        dragging = true;
+        repaint();
+    }
+    void sync()
+    {
+        syncing = true;
+        warm.setValue(0.5 - 0.5 * rvart::light().warm, juce::dontSendNotification);
+        hard.setValue(rvart::light().hard, juce::dontSendNotification);
+        syncing = false;
+        repaint();
+    }
+    Prophet67Panel &panel;
+    juce::TextButton scene;
+    juce::Slider warm, hard;
+    juce::Point<float> at;
+    bool dragging = false, syncing = false;
+};
+
+/* LIGHT's and GRAPHICS HQ's place (their legends under them) */
+const juce::Rectangle<int> LIGHT_AT(1152, 601, 62, 36), HQ_AT(1314, 601, 76, 36);   /* (beside PREV and NEXT) */
 } // namespace
 
 /* =============================================================================== the panel === */
 Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
 {
     p67::printScale = 1.35f;             /* (the desktop panel's print: larger, readable at the window's usual size) */
+    /* the graphics and the light as they were left (any instance) */
+    rvart::setHQ(winsize::setting("PROBLEM-6", "hq", 1.0) > 0.5);
+    {
+        auto l = rvart::scene((int)winsize::setting("PROBLEM-6", "lightScene", 0.0));
+        l.u = (float)winsize::setting("PROBLEM-6", "lampU", l.u);
+        l.v = (float)winsize::setting("PROBLEM-6", "lampV", l.v);
+        l.warm = (float)winsize::setting("PROBLEM-6", "lightWarm", l.warm);
+        l.hard = (float)winsize::setting("PROBLEM-6", "lightHard", l.hard);
+        l.custom = winsize::setting("PROBLEM-6", "lightCustom", 0.0) > 0.5;
+        rvart::setLight(l);
+        rvart::releaseRendered();
+    }
     setLookAndFeel(&look);
     setOpaque(true);
     fx = juce::jlimit(0, 4, proc.uiPage.load());
@@ -300,6 +501,25 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
     phone->setBounds(1394, 588, 98, 26);
     addAndMakeVisible(*phone);
+    /* PROBLEM 6's own: LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower
+     * computers) */
+    {
+        auto *lb = new LookButton("LIGHT", [this] { openLight(); }, [] { return false; });
+        controls.add(lb);
+        addAndMakeVisible(lb);
+        lb->setBounds(LIGHT_AT);
+        lightButton = lb;
+        auto *gb = new LookButton("GRAPHICS HQ", [this] {
+            bool hq = !rvart::isHQ();
+            rvart::setHQ(hq);
+            winsize::remember("PROBLEM-6", {{"hq", hq ? 1.0 : 0.0}});
+            rvart::releaseRendered();
+            redrawPanel();
+        }, [] { return rvart::isHQ(); });
+        controls.add(gb);
+        addAndMakeVisible(gb);
+        gb->setBounds(HQ_AT);
+    }
     selectFx(fx);
     startTimerHz(15);
 }
@@ -570,41 +790,27 @@ juce::String Prophet67Panel::fxValueText() const
 }
 
 /* ------------------------------------------------------------------------------ painting --- */
-/* an end plate: brushed aluminium, darkened, with two hex screws */
-static void paintEndPlate(juce::Graphics &g, juce::Rectangle<float> r, int seed)
+static void paintWood(juce::Graphics &g, juce::Rectangle<float> r, int seed)
 {
     using namespace juce;
-    ColourGradient base(Colour(0xff2a2e33), r.getX(), 0.0f, Colour(0xff1a1d21), r.getRight(), 0.0f, false);
-    base.addColour(0.35, Colour(0xff4a5058));
-    base.addColour(0.55, Colour(0xff353a41));
+    ColourGradient base(Colour(0xff3a1f10), r.getX(), 0.0f, Colour(0xff3a1f10), r.getRight(), 0.0f, false);
+    base.addColour(0.4, Colour(0xff6a3c1f));
+    base.addColour(0.7, Colour(0xff57311a));
     g.setGradientFill(base);
     g.fillRect(r);
     Random rnd(seed);
-    for (int i = 0; i < 260; i++) {                  /* brushed along its length */
-        float x = r.getX() + rnd.nextFloat() * r.getWidth();
-        g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(0.03f + 0.05f * rnd.nextFloat()));
-        float y0 = r.getY() + rnd.nextFloat() * r.getHeight();
-        g.fillRect(x, y0, 0.7f, r.getHeight() * (0.2f + 0.6f * rnd.nextFloat()));
+    for (int i = 0; i < 30; i++) {
+        float x0 = r.getX() + rnd.nextFloat() * r.getWidth(), amp = 1.0f + rnd.nextFloat() * 3.5f,
+              f = 0.004f + rnd.nextFloat() * 0.01f, ph = rnd.nextFloat() * 6.28f;
+        Path p;
+        p.startNewSubPath(x0, r.getY());
+        for (float y = r.getY(); y <= r.getBottom(); y += 12.0f)
+            p.lineTo(x0 + amp * std::sin(y * f + ph) + 1.2f * std::sin(y * f * 3.7f + ph * 2.0f), y);
+        bool dark = rnd.nextFloat() < 0.7f;
+        g.setColour(dark ? Colour(0xff1e0f06).withAlpha(0.16f + 0.2f * rnd.nextFloat())
+                         : Colour(0xff9a6a42).withAlpha(0.10f + 0.12f * rnd.nextFloat()));
+        g.strokePath(p, PathStrokeType(0.5f + rnd.nextFloat() * 1.6f));
     }
-    for (float fy : {0.12f, 0.88f}) {                /* the screws */
-        auto c = Point<float>(r.getCentreX(), r.getY() + r.getHeight() * fy);
-        float sr = 6.0f;
-        g.setColour(Colours::black.withAlpha(0.6f));
-        g.fillEllipse(Rectangle<float>(sr * 2.3f, sr * 2.3f).withCentre(c.translated(0.6f, 1.0f)));
-        g.setGradientFill(ColourGradient(Colour(0xffb9bec4), c.x - sr * 0.6f, c.y - sr * 0.6f, Colour(0xff3c4148), c.x + sr, c.y + sr, true));
-        g.fillEllipse(Rectangle<float>(sr * 2.0f, sr * 2.0f).withCentre(c));
-        Path hex;
-        float rot = rnd.nextFloat() * 1.0f;
-        for (int k = 0; k < 6; k++) {
-            auto p = c.getPointOnCircumference(sr * 0.48f, rot + MathConstants<float>::twoPi * (float)k / 6.0f);
-            if (k == 0) hex.startNewSubPath(p); else hex.lineTo(p);
-        }
-        hex.closeSubPath();
-        g.setColour(Colour(0xff15181b));
-        g.fillPath(hex);
-    }
-    g.setColour(Colours::black.withAlpha(0.5f));
-    g.drawRect(r, 1.0f);
 }
 
 void Prophet67Panel::paintSection(juce::Graphics &g, const Section &s) { drawSection(g, s.r, s.title); }
@@ -615,13 +821,15 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
     auto all = Rectangle<float>(0.0f, 0.0f, (float)W, (float)H);
     auto panel = all.reduced(40.0f, 0.0f);
     drawPanelFace(g, panel, 9000);
+    rvart::lampFalloff(g, panel);
 
-    paintEndPlate(g, all.withWidth(40.0f), 1);
-    paintEndPlate(g, all.withLeft((float)W - 40.0f), 2);
+    /* the end cheeks: PROBLEM 6's own, dark anodised aluminium (no wood) */
+    drawMetalCheek(g, all.withWidth(40.0f), false, 1);
+    drawMetalCheek(g, all.withLeft((float)W - 40.0f), true, 2);
     for (float x : {40.0f, (float)W - 40.0f}) {
         bool left = x < 100.0f;
-        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.5f), x, 0.0f, Colours::transparentBlack, x + (left ? 10.0f : -10.0f), 0.0f, false));
-        g.fillRect(left ? Rectangle<float>(x, 0.0f, 10.0f, (float)H) : Rectangle<float>(x - 10.0f, 0.0f, 10.0f, (float)H));
+        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), x, 0.0f, Colours::transparentBlack, x + (left ? 12.0f : -12.0f), 0.0f, false));
+        g.fillRect(left ? Rectangle<float>(x, 0.0f, 12.0f, (float)H) : Rectangle<float>(x - 12.0f, 0.0f, 12.0f, (float)H));
     }
 
     for (auto &s : sections)
@@ -633,6 +841,41 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
 
     /* the maker's tag, where a badge would be */
     drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
+
+    /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */
+    std::vector<Rectangle<float>> keepOut;
+    std::vector<Point<float>> played;
+    for (auto *c : getChildren())
+        if (c->isVisible()) {
+            keepOut.push_back(c->getBounds().toFloat());
+            if (auto *kn = dynamic_cast<Knob *>(c)) {
+                auto id = kn->param.getParameterID();
+                if (id.contains("cutoff") || id.contains("reso") || id.contains("env_amt") || id.contains("volume"))
+                    played.push_back(kn->getBounds().toFloat().getTopLeft() + kn->cap().getCentre());
+            }
+        }
+    rvart::wear(g, panel, 1.0f, played, keepOut);
+    rvart::lampReflection(g, panel, 1.0f);
+    /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
+     * lights and presses drawn by themselves on top */
+    int seed = 1;
+    for (auto *c : getChildren()) {
+        if (!c->isVisible())
+            continue;
+        auto o = c->getBounds().toFloat().getTopLeft();
+        if (auto *kn = dynamic_cast<Knob *>(c)) {
+            auto rp = kn->getRotaryParameters();
+            drawKnobScale(g, kn->dial() + o, rp.startAngleRadians, rp.endAngleRadians, (bool)kn->getProperties()["bipolar"]);
+            rvart::knobBody(g, kn->cap() + o, seed++, rvart::BLACK);
+        } else if (auto *b = dynamic_cast<p67::Button *>(c)) {
+            auto cp = b->cap();
+            if (!cp.isEmpty())
+                rvart::buttonBody(g, cp + o, 1, false, seed++);
+        } else if (auto *lb = dynamic_cast<LookButton *>(c))
+            rvart::buttonBody(g, lb->cap() + o, 1, false, seed++);
+        else if (auto *fs = dynamic_cast<FxSelect *>(c))
+            rvart::buttonBody(g, fs->cap() + o, 1, false, seed++);
+    }
 }
 
 void Prophet67Panel::paint(juce::Graphics &g)
@@ -650,6 +893,78 @@ void Prophet67Panel::paint(juce::Graphics &g)
     g.drawImage(background, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, sc, backgroundScale, [this](juce::Graphics &zg, float d) { paintBackground(zg); });
 
+}
+
+void Prophet67Panel::applyLight(const rvart::Light &l, bool render)
+{
+    rvart::setLight(l);
+    if (render) {
+        rvart::releaseRendered();
+        background = juce::Image();
+    }
+    winsize::remember("PROBLEM-6", {{"lightScene", (double)l.scene}, {"lampU", (double)l.u}, {"lampV", (double)l.v}, {"lightWarm", (double)l.warm},
+                                 {"lightHard", (double)l.hard}, {"lightCustom", l.custom ? 1.0 : 0.0}});
+    repaint();
+}
+
+void Prophet67Panel::openLight()
+{
+    auto pad = std::make_unique<LightPad>(*this);
+    auto where = lightButton != nullptr ? lightButton->getScreenBounds() : getScreenBounds().withSize(20, 20);
+    juce::CallOutBox::launchAsynchronously(std::move(pad), where, nullptr);
+}
+
+/* over everything: the light's colour (a pool round the lamp), the room's dark, the corners, and in a dim room the
+ * LEDs', the lit buttons' and the display's glow on the black */
+void Prophet67Panel::paintOverChildren(juce::Graphics &g)
+{
+    using juce::Colour;
+    const auto &L = rvart::light();
+    const auto r = juce::Rectangle<float>(0, 0, (float)W, (float)H);
+    const float m = juce::jmin(1.0f, std::hypot(L.u, L.v));
+    const juce::Point<float> pool(r.getCentreX() + L.u * (float)W * 0.42f, r.getCentreY() + L.v * (float)H * 0.55f);
+    if (std::abs(L.warm) > 0.01f) {
+        Colour tc = L.warm > 0 ? Colour(0xffff9440) : Colour(0xff4f98ff);
+        float a = std::abs(L.warm);
+        g.setGradientFill(juce::ColourGradient(tc.withAlpha(0.10f * a), pool.x, pool.y, tc.withAlpha(0.03f * a), pool.x + (float)W * 0.9f, pool.y, true));
+        g.fillRect(r);
+    }
+    if (L.room < 0.999f) {
+        float d = 1.0f - L.room;
+        g.setGradientFill(juce::ColourGradient(Colour(0xff050404).withAlpha(juce::jmin(0.5f, d * 0.45f)), pool.x, pool.y,
+                                               Colour(0xff050404).withAlpha(juce::jmin(0.9f, d * 1.18f)), pool.x + (float)W * (0.55f + 0.3f * (1.0f - m)), pool.y, true));
+        g.fillRect(r);
+    }
+    if (L.vignette > 0.001f) {
+        juce::ColourGradient vg(Colour(0x00000000), r.getCentreX(), r.getCentreY(), Colour(0xff000000).withAlpha(L.vignette * 0.55f),
+                                r.getCentreX() + (float)W * 0.62f, r.getCentreY(), true);
+        vg.addColour(0.55, Colour(0x00000000));
+        g.setGradientFill(vg);
+        g.fillRect(r);
+    }
+    const float dark = 1.0f - L.room;
+    if (dark > 0.05f) {
+        auto glow = [&](juce::Point<float> p, float lvl, float size) {
+            if (lvl < 0.05f) return;
+            float rad = size + 16.0f * dark;
+            g.setGradientFill(juce::ColourGradient(Colour(0xffff3a1e).withAlpha(juce::jmin(1.0f, 0.5f * lvl * dark)), p.x, p.y, Colour(0x00ff3a1e), p.x + rad, p.y, true));
+            g.fillEllipse(p.x - rad, p.y - rad, 2 * rad, 2 * rad);
+        };
+        for (auto *c : getChildren()) {
+            auto cb = c->getBounds().toFloat();
+            if (auto *b = dynamic_cast<p67::Button *>(c)) {
+                if (!b->cap().isEmpty() && b->leds.isEmpty() && b->isOn(b->value))
+                    glow(b->cap().getCentre() + cb.getTopLeft(), 1.0f, 16.0f);
+            } else if (auto *lb = dynamic_cast<LookButton *>(c)) {
+                if (lb->lit())
+                    glow(lb->cap().getCentre() + cb.getTopLeft(), 1.0f, 16.0f);
+            } else if (dynamic_cast<SegDisplay *>(c) != nullptr) {   /* (the red displays' glow) */
+                g.setGradientFill(juce::ColourGradient(Colour(0xffff2d1c).withAlpha(0.12f * dark), cb.getCentreX(), cb.getCentreY(), Colour(0x00ff2d1c),
+                                                       cb.getCentreX() + cb.getWidth() * 0.9f, cb.getCentreY(), true));
+                g.fillRect(cb.expanded(60.0f));
+            }
+        }
+    }
 }
 
 /* ------------------------------------------------------------------------------- the rest --- */
@@ -781,6 +1096,8 @@ void Prophet67Panel::loadP6()
 /* ============================================================================== the editor === */
 Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
+    p67::rendered = true;                /* (PROBLEM 6's own look on the desktop: the knobs and buttons rendered with the panel;
+                                          * the MPC skin's renderer, mpc/skin/, makes no editor and keeps the drawn look) */
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, Prophet67Panel::W, Prophet67Panel::H);
     zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a section's name) */
@@ -795,18 +1112,18 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     addAndMakeVisible(help);
-    help.place(0.865f, 0.962f, 0.014f);
+    help.place(0.9645f, 0.94f, 0.014f);
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
-        if (auto *k = dynamic_cast<p67::Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<p67::ParamView *>(&c)) f = k->tip();
+        if (auto *k = dynamic_cast<p67::Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<p67::ParamView *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<LookButton *>(&c)) f = k->tip();
         return f;
     });
 }
 
 void Prophet67Editor::resized()
 {
-    help.place(0.865f, 0.962f, 0.014f);
+    help.place(0.9645f, 0.94f, 0.014f);
     float s = (float)getWidth() / (float)Prophet67Panel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
     if (!sized)
