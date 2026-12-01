@@ -9,6 +9,7 @@
 #include "TipsText.h"
 #include "PluginProcessor.h"
 #include "ui/Controls.h"
+#include "ui/Render.h"
 #include "SectionZoom.h"
 
 class Prophet67Panel : public juce::Component, public p67::Touch, private juce::Timer
@@ -33,6 +34,18 @@ public:
     static constexpr int LOAD_P6 = 100000;
     
     juce::String fxValueText() const;
+
+    /* the light (LIGHT): set, remembered; render: the knobs, buttons and shadows rendered again for it */
+    void applyLight(const rvart::Light &l, bool render);
+    void openLight();
+    void paintOverChildren(juce::Graphics &) override;
+    juce::Component *lightButton = nullptr;
+    /* the panel's picture made again */
+    void redrawPanel()
+    {
+        background = juce::Image();
+        repaint();
+    }
 
 private:
     struct Section {
@@ -73,6 +86,11 @@ public:
 private:
     Prophet67Processor &proc;
     juce::SharedResourcePointer<p67::UiResources> resources; // (before the panel: freed after it)
+    /* the rendered knobs' and buttons' pictures: freed with the last editor */
+    struct Rendered {
+        ~Rendered() { rvart::releaseRendered(); }
+    };
+    juce::SharedResourcePointer<Rendered> rendered;
     Prophet67Panel panel;
     szoom::Driver zoom{*this, panel, (float)Prophet67Panel::W, (float)Prophet67Panel::H, p67::col::legend, p67::col::legend, &panel.sharp};   /* (the section zoom) */
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */

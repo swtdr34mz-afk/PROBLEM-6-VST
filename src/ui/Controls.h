@@ -27,6 +27,9 @@ public:
     void mouseEnter(const juce::MouseEvent &) override;
     juce::RangedAudioParameter &param;
     juce::String legend;
+    /* (the desktop's rendered look) the knob's square, its scale round it; its cap, the body rendered with the panel */
+    juce::Rectangle<float> dial() const;
+    juce::Rectangle<float> cap() const { auto k = dial(); return k.withSizeKeepingCentre(k.getWidth() * 0.68f, k.getHeight() * 0.68f); }
 
 private:
     Touch *touch;
@@ -81,6 +84,8 @@ public:
     bool key = false;                    /* drawn as a dark P6 key with its LED (GLIDE, UNISON) */
     bool grey = false;                   /* with key: a grey key without an LED, as the program buttons (the MPC's INIT) */
     IsOn isOn;                           /* (public: the MPC skin's renderer, mpc/skin/, follows the same rules) */
+    /* (the desktop's rendered look) the button's cap, its body rendered with the panel; empty: a key, drawn as before */
+    juce::Rectangle<float> cap() const;
     Next next;
 
 private:
