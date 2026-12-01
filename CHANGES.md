@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.5.3
+<!-- no-announce -->
+- Texts tidied up: README and MPC description use the name PROBLEM 6 throughout.
+
 ## 1.5.2
 - Larger print for the LFO and aftertouch destination lists, easier to read, also on a 1080p screen.
 
