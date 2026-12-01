@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
-/* The look of a Prophet-6: a charcoal panel with white legends and white section frames (the name set in the frame's
+/* The drawn look (the MPC skin's; the desktop panel renders its knobs and buttons instead, with amber frames and metal
+ * cheeks: rendered below): a charcoal panel with white legends and white section frames (the name set in the frame's
  * top line), black knurled knobs with a white line, small dark buttons that light red, round red LEDs, red
  * seven-segment displays, walnut end cheeks, light grey program buttons and an ivory keyboard. The fonts are embedded
  * (Fira Sans, Anonymous Pro: SIL OFL, fonts/). */
@@ -13,7 +14,7 @@ namespace col
 {
 const juce::Colour panelTop{0xff252629}, panelBottom{0xff1c1d1f}, frame{0xffd8d7d2}, legend{0xfff1f0ea},
     dim{0xffa9a9a4}, redLed{0xffff2d1c}, ledOff{0xff4a1612}, segOn{0xffff2a18}, segOff{0xff3a0d0a},
-    buttonTop{0xff2a2b2e}, buttonBottom{0xff121315}, progButton{0xffc3c3be};
+    buttonTop{0xff2a2b2e}, buttonBottom{0xff121315}, progButton{0xffc3c3be}, accent{0xffd49a3c};
 }
 
 enum class Face { label, title, logo, mono };
@@ -38,6 +39,16 @@ public:
     void drawPopupMenuBackground(juce::Graphics &, int w, int h) override;
 };
 
+/* the desktop panel (PROBLEM 6's own look): the knobs' and buttons' bodies rendered into the panel's picture (Render.h),
+ * the controls drawing only what moves; amber frames, a deep black face. The MPC skin keeps false: the drawn look */
+inline bool rendered = false;
+/* the scale printed round a knob (its square) */
+void drawKnobScale(juce::Graphics &, juce::Rectangle<float> r, float a0, float a1, bool bipolar);
+/* over a rendered button's cap: lit red, pressed, under the mouse */
+void drawButtonLight(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over);
+/* an end cheek of dark anodised, brushed aluminium (right: the right one) */
+void drawMetalCheek(juce::Graphics &, juce::Rectangle<float> r, bool right, int seed);
+void drawScrew(juce::Graphics &, juce::Point<float> c, float r);
 void drawLed(juce::Graphics &, juce::Point<float> c, float r, float level);
 /* a small Prophet button: dark, its face lit red when on (light: the grey program buttons) */
 void drawButton(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over, bool light = false);

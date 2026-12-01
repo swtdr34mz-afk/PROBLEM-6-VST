@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "Controls.h"
+#include "Render.h"
 
 namespace p67
 {
@@ -55,6 +56,17 @@ void Knob::mouseEnter(const juce::MouseEvent &e)
         touch->touched(param);
 }
 
+juce::Rectangle<float> Knob::dial() const
+{
+    auto r = getLocalBounds().toFloat();
+    if (legend.isNotEmpty())
+        r.removeFromBottom(LEGEND_H * (legend.contains("\n") ? 2.0f : 1.0f));
+    float d = juce::jmin(r.getWidth(), r.getHeight());
+    if ((bool)getProperties()["shapes"])
+        d *= 0.74f;
+    return r.withSizeKeepingCentre(d, d).toNearestInt().toFloat();
+}
+
 void Knob::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat();
@@ -98,6 +110,14 @@ void Knob::paint(juce::Graphics &g)
         d *= 0.74f;
     }
     auto k = r.withSizeKeepingCentre(d, d).toNearestInt();
+    if (rendered) {                      /* (its scale and body are in the panel's picture: here only its line) */
+        float pos = (float)valueToProportionOfLength(getValue());
+        rvart::knobPointer(g, cap(), juce::jlimit(0.0f, 1.0f, pos), (rp.endAngleRadians - rp.startAngleRadians) * 0.5f / juce::MathConstants<float>::pi,
+                           rvart::BLACK, 1 + getX() * 7 + getY() * 131);
+        if (!lg.isEmpty())
+            drawLegend(g, legend, lg, 10.0f);
+        return;
+    }
     getLookAndFeel().drawRotarySlider(g, k.getX(), k.getY(), k.getWidth(), k.getHeight(),
                                       (float)valueToProportionOfLength(getValue()), rp.startAngleRadians,
                                       rp.endAngleRadians, *this);
@@ -200,9 +220,24 @@ void Button::paint(juce::Graphics &g)
         return;
     }
     auto b = r.withSizeKeepingCentre(juce::jmin(r.getWidth() - 6.0f, 36.0f), juce::jmin(r.getHeight() - 4.0f, 19.0f));
-    drawButton(g, b, leds.isEmpty() && isOn(value), pressed, isMouseOver());
+    if (rendered)                        /* (its body is in the panel's picture) */
+        drawButtonLight(g, b, leds.isEmpty() && isOn(value), pressed, isMouseOver());
+    else
+        drawButton(g, b, leds.isEmpty() && isOn(value), pressed, isMouseOver());
     if (!lg.isEmpty())
         drawLegend(g, legend, lg);
+}
+
+juce::Rectangle<float> Button::cap() const
+{
+    if (key)
+        return {};
+    auto r = getLocalBounds().toFloat();
+    if (legend.isNotEmpty())
+        r.removeFromBottom(LEGEND_H * (legend.contains("\n") ? 2.0f : 1.0f));
+    if (leds.size() > 0)
+        r.removeFromTop(16.0f);
+    return r.withSizeKeepingCentre(juce::jmin(r.getWidth() - 6.0f, 36.0f), juce::jmin(r.getHeight() - 4.0f, 19.0f));
 }
 
 void Button::mouseDown(const juce::MouseEvent &e)

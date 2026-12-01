@@ -38,6 +38,7 @@ target_sources(p67_skin_render PRIVATE
     ${R}/src/PluginEditor.cpp
     ${R}/src/ui/Look.cpp
     ${R}/src/ui/Controls.cpp
+    ${R}/src/ui/Render.cpp
     ${R}/dsp/params.c
     ${R}/dsp/presets.c
     ${R}/src/vst_presets.c

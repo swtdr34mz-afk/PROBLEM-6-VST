@@ -4,6 +4,14 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.6.0
+- New look, PROBLEM 6's own: knobs and buttons rendered with real light and shadow, each one a little different, on a deep black panel.
+- Amber section frames, black program keys, end cheeks of dark anodised aluminium instead of wood.
+- New: LIGHT (next to PREV) - a lamp over the panel: scenes (studio, daylight, evening, stage, night), its place, warm or cool, soft or hard. Remembered for every instance.
+- New: GRAPHICS HQ (next to NEXT) - lit: the finest picture; off: lighter, for slower computers.
+- Gentle signs of use on the panel between the controls, and the lamp's reflection here and there.
+- The ? button moved next to PHONE.
+
 ## 1.5.3
 <!-- no-announce -->
 - Texts tidied up: README and MPC description use the name PROBLEM 6 throughout.

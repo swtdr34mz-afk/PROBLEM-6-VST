@@ -74,6 +74,7 @@ target_sources(Prophet67 PRIVATE
     src/PluginEditor.cpp
     src/ui/Look.cpp
     src/ui/Controls.cpp
+    src/ui/Render.cpp
     dsp/params.c
     dsp/presets.c
     src/vst_presets.c)
@@ -97,3 +98,16 @@ target_link_libraries(Prophet67
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# a picture of the editor, without a window (tools/snapshot.cpp): -DP67_SNAPSHOT=ON
+option(P67_SNAPSHOT "build Problem6Shot, the editor's picture" OFF)
+if(P67_SNAPSHOT)
+    juce_add_console_app(Problem6Shot PRODUCT_NAME "Problem6Shot")
+    target_sources(Problem6Shot PRIVATE tools/snapshot.cpp src/P67Engine.cpp src/P6Import.cpp swtd-remote/SwtdRemote.cpp
+        src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp src/ui/Controls.cpp src/ui/Render.cpp dsp/params.c dsp/presets.c
+        src/vst_presets.c)
+    target_include_directories(Problem6Shot PRIVATE shim dsp src swtd-remote)
+    target_compile_definitions(Problem6Shot PRIVATE P67_PLUGIN=1 PLAT_HOST=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+        JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0)
+    target_link_libraries(Problem6Shot PRIVATE P67Fonts juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()

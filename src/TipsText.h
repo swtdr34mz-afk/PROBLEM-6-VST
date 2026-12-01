@@ -4,6 +4,8 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "LIGHT", u8"The lamp over the panel: scenes, its place, warm or cool, soft or hard." },
+    { "GRAPHICS HQ", u8"Lit: the finest picture. Off: lighter, for slower computers." },
     { "EFFECTS SELECT", u8"Chorus, Reverb, Space, Delay, Dly Mod." },
     { "SELECT", u8"Chorus, Reverb, Space, Delay, Dly Mod." },
     { "EFFECTS MASTER VOL", u8"Loudness." },
