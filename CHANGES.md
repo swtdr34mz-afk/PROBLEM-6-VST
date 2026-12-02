@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.7.1
+- Fix: the window opens at the size you left it at again. The screen check from the last update shrank it too eagerly; now it only steps in when the window really would not fit on your screen. (Thanks Mywpmusic for the report!)
+
 ## 1.7.0
 - A new look: PROBLEM 6 is now a 90s car stereo display. The whole panel is one backlit LCD glass in a black bezel - knobs as segmented rings, buttons as boxes that fill, choices with arrows, legends in a dot matrix, the numbers in seven segments. Segments that are off stay faintly visible, as on real glass.
 - New: LIGHT / DARK (next to PREV) - a lit glass with dark segments, or a dark glass with glowing segments.
