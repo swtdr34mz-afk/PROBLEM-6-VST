@@ -4,8 +4,10 @@
      does (the line comes from the plugin's manual, TipsText.h, made by the manual tools). The plugin gives it a
      finder: for the component under the mouse (and the mouse there), the control's parameter and/or its printed
      label. Anything else with a JUCE tooltip (setTooltip) shows that.
-   - swtd::HelpButton: a small round "?" with two items: Open the manual (the homepage's /manuals/<slug>/) and
-     Tooltips on / off. The switch is one setting for all the plugins (Documents/../swtdr34mz/help.settings).
+   - swtd::HelpButton: a small round "?" with: Open the manual (the homepage's /manuals/<slug>/), Tooltips on / off
+     and, in a plugin with section zoom (help.withZoom()), Section zoom on / off. The switches are one setting for
+     all the plugins (Documents/../swtdr34mz/help.settings); both on by default. The editor asks
+     swtd::HelpSettings::zoom() before it opens a zoomed section.
 
    Use (in the editor):   swtd::Tips tips { this, "aria", kTips };    (a member, after the panel; then in the
                           constructor tips.setFinder(...): the control under the mouse -> its parameter / label)
@@ -17,6 +19,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
+#include <vector>
 
 namespace swtd {
 
@@ -34,6 +37,8 @@ struct HelpSettings {
     }
     static bool tips() { return file().getBoolValue("tooltips", true); }
     static void setTips(bool on) { file().setValue("tooltips", on); file().saveIfNeeded(); }
+    static bool zoom() { return file().getBoolValue("sectionzoom", true); }
+    static void setZoom(bool on) { file().setValue("sectionzoom", on); file().saveIfNeeded(); }
 };
 
 /* what a finder returns for the thing under the mouse: a parameter, a printed label, or both */
@@ -194,10 +199,11 @@ private:
     int nTips;
 };
 
-/* the round "?": Open the manual, Tooltips on / off */
+/* the round "?": Open the manual, Tooltips on / off, Section zoom on / off (withZoom) */
 class HelpButton : public juce::Component, public juce::SettableTooltipClient
 {
 public:
+    HelpButton &withZoom(bool has = true) { zoomItem = has; return *this; }   /* the plugin has section zoom */
     explicit HelpButton(juce::String manualSlug) : slug(std::move(manualSlug))
     {
         setTooltip("HELP\nThe manual, and tooltips on / off.");
@@ -232,15 +238,17 @@ public:
         juce::PopupMenu m;
         m.addItem(1, "Open the manual");
         m.addItem(2, "Tooltips", true, HelpSettings::tips());
+        if (zoomItem) m.addItem(3, "Section zoom", true, HelpSettings::zoom());
         juce::String s = slug;
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [s](int r) {
             if (r == 1) juce::URL("https://swtdr34mz-afk.github.io/manuals/" + s + "/").launchInDefaultBrowser();
             if (r == 2) HelpSettings::setTips(!HelpSettings::tips());
+            if (r == 3) HelpSettings::setZoom(!HelpSettings::zoom());
         });
     }
 private:
     juce::String slug;
-    bool over = false;
+    bool over = false, zoomItem = false;
 };
 
 /* ------------------------------------------------------------------------------------------------ fitToScreen --- */
@@ -272,5 +280,29 @@ inline void fitToScreen(juce::Component &ed)
             fit(*sp, juce::Desktop::getInstance().getDisplays().getDisplayForRect(sp->getScreenBounds()));
     });
 }
+
+/* ParamWatch: knobs moved outside the window - a hardware controller (MIDI learn), host automation - show up
+ * in the plugin's display like a knob turned with the mouse. Call poll() from the editor's timer; it returns
+ * the index (in getParameters() order) of the parameter that moved by itself since the last call, else -1.
+ * Many at once is a patch change and gives -1. A move made in the window gives the same index again: harmless. */
+struct ParamWatch
+{
+    std::vector<float> seen;
+    int poll(juce::AudioProcessor &p, int maxAtOnce = 3)
+    {
+        auto &ps = p.getParameters();
+        if (seen.size() != (size_t)ps.size()) {
+            seen.resize((size_t)ps.size());
+            for (int i = 0; i < ps.size(); i++) seen[(size_t)i] = ps[i]->getValue();
+            return -1;
+        }
+        int moved = -1, count = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            float v = ps[i]->getValue();
+            if (v != seen[(size_t)i]) { seen[(size_t)i] = v; moved = i; count++; }
+        }
+        return count >= 1 && count <= maxAtOnce ? moved : -1;
+    }
+};
 
 } // namespace swtd

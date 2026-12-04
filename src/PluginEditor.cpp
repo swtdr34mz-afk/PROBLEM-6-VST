@@ -1107,6 +1107,7 @@ void Prophet67Panel::touched(juce::RangedAudioParameter &p)
 
 void Prophet67Panel::timerCallback()
 {
+    if (int i = watch.poll(proc); i >= 0) if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i])) touched(*rp);
     if (++tick % 3 == 0) {
         bool e = false;
         int prog = proc.getCurrentProgram();
