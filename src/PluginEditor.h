@@ -20,6 +20,7 @@ public:
     ~Prophet67Panel() override;
     void paint(juce::Graphics &) override;
     void touched(juce::RangedAudioParameter &) override;
+    swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
 
     Prophet67Processor &proc;
     std::unique_ptr<juce::Component> phone;
