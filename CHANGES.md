@@ -8,6 +8,7 @@ Discord post follow.
 
 ## Unreleased
 - Fix: Phone remote times out on some Windows PCs. The QR code could carry the address of Windows' Mobile Hotspot instead of your Wi-Fi. The plugin now picks the Wi-Fi first, and a new Network button in the PHONE panel switches to the next address if your PC has several. (Thanks Mywpmusic for the report!)
+- Fix: Fast swipes on the phone remote no longer make a knob jump back and forth on a busy Wi-Fi.
 
 ## 1.7.2
 - New default look: DARK with AMBER segments (your own choice is kept as before).
