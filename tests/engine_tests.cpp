@@ -367,6 +367,31 @@ void testBuffers()
         }
 }
 
+/* a preset change while keys are held: letting go ends every note (a bug SCH1T had - Phillix, Discord). Compared with
+ * the same keys on the new preset alone, so a preset that rings on by design does not count */
+void testHeld()
+{
+    std::puts("preset change while keys are held");
+    const int sr = 48000, len = S(12.3, sr), n = NPRESETS + NVST_PRESETS;
+    for (int k = 0; k < n; k++) {
+        int k2 = (k + 1) % n;
+        Patch a = preset(k), b = preset(k2);
+        Phrase keys = {{S(0.1, sr), Ev::ON, 60, 0.8f, {}}, {S(0.1, sr), Ev::ON, 64, 0.8f, {}},
+                       {S(0.25, sr), Ev::OFF, 60, 0, {}}, {S(0.25, sr), Ev::OFF, 64, 0, {}}};
+        Phrase change = keys;
+        change.insert(change.begin() + 2, Ev{S(0.2, sr), Ev::PATCH, 0, 0, std::vector<uint8_t>(b.p, b.p + NPARAM)});
+        Out x = render(a, sr, len, change), y = render(b, sr, len, keys);
+        auto tail = [&](const Out &o) {
+            double s2 = 0;
+            for (int i = len - S(0.1, sr); i < len; i++) s2 += (double)o.L[i] * o.L[i] + (double)o.R[i] * o.R[i];
+            return std::sqrt(s2 / (2.0 * S(0.1, sr)));
+        };
+        double ra = tail(x), rb = tail(y);
+        check(ra <= rb * 2.0 + 5e-3, fmt("preset %d -> %d while keys are held", k, k2).c_str(),
+              fmt("%.5f rms 12 s after the keys (%.5f without the change)", ra, rb));
+    }
+}
+
 /* the rates: a note's pitch, the LFO's speed, the glide's and the envelopes' times are the same at any rate */
 void testRates()
 {
@@ -816,6 +841,7 @@ int main(int argc, char **argv)
     testPresets();
     testBuffers();
     testRates();
+    testHeld();
     testZipper(false);
     testFuzz();
     testSwitches();
