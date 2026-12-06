@@ -758,19 +758,25 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
         g.setGradientFill(ColourGradient(lcd::glassCentre(), r.getCentreX(), r.getCentreY(), lcd::glassEdge(),
                                          r.getX() - r.getWidth() * 0.08f, r.getY(), true));
         g.fillRect(r);
-        /* warm light from behind the pane, as through a window lit from inside: two lamps hidden behind its corners
-           (top right the stronger, bottom left the softer); it fades long before the middle, the rest stays as it was */
-        const Colour warm(0xffffb468);
-        struct Lamp { float fx, fy, reach, a; };
-        const Lamp lamps[2] = {{1.0f, 0.0f, 0.55f, lcd::dark ? 0.16f : 0.20f}, {0.0f, 1.0f, 0.42f, lcd::dark ? 0.10f : 0.13f}};
-        for (const auto &l : lamps) {
-            auto c = Point<float>(r.getX() + r.getWidth() * l.fx, r.getY() + r.getHeight() * l.fy);
-            float reach = r.getWidth() * l.reach;
-            ColourGradient gr(warm.withAlpha(l.a), c.x, c.y, warm.withAlpha(0.0f), c.x + reach, c.y, true);
-            gr.addColour(0.18, warm.withAlpha(l.a * 0.72f));   /* (a bright core, then a long soft falloff) */
-            gr.addColour(0.45, warm.withAlpha(l.a * 0.28f));
-            gr.addColour(0.75, warm.withAlpha(l.a * 0.07f));
+        /* warm light from behind the pane, as a window lit from inside at dusk (Tom's photo): one lamp hidden behind
+           the top right corner - golden orange there, a warm peach over the middle, a dim dusky rose to the bottom
+           left, the darkest corner */
+        const float k = lcd::dark ? 0.75f : 1.0f;
+        auto lamp = Point<float>(r.getRight(), r.getY());
+        float diag = r.getTopRight().getDistanceFrom(r.getBottomLeft());
+        {
+            ColourGradient gr(Colour(0xffffb860).withAlpha(0.30f * k), lamp.x, lamp.y, Colour(0xffb07868).withAlpha(0.0f),
+                              lamp.x + diag * 1.05f, lamp.y, true);
+            gr.addColour(0.12, Colour(0xffffa860).withAlpha(0.24f * k));   /* (the golden core) */
+            gr.addColour(0.35, Colour(0xfff09a70).withAlpha(0.14f * k));   /* warm peach */
+            gr.addColour(0.65, Colour(0xffc88878).withAlpha(0.07f * k));   /* dusky rose */
             g.setGradientFill(gr);
+            g.fillRect(r);
+        }
+        {                                   /* the bottom left, farthest from the lamp: a little darker */
+            auto c = r.getBottomLeft();
+            g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.14f), c.x, c.y, Colours::black.withAlpha(0.0f),
+                                             c.x + r.getWidth() * 0.55f, c.y, true));
             g.fillRect(r);
         }
         return;
