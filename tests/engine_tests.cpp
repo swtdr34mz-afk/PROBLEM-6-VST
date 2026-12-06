@@ -367,6 +367,23 @@ void testBuffers()
         }
 }
 
+/* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
+ * was a bug in SUPER GEMEIN - this keeps it from coming back) */
+void testRelease()
+{
+    std::puts("amp release");
+    Patch pt = dry(preset(NPRESETS - 1));
+    pt.p[P_AS] = 255;
+    pt.p[P_AR] = 255;
+    int sr = 44100;
+    Phrase ph = {{S(0.1, sr), Ev::ON, 60, 0.8f, {}}, {S(0.6, sr), Ev::OFF, 60, 0, {}}};
+    Out o = render(pt, sr, S(1.7, sr), ph);
+    double s2 = 0;
+    for (int k = S(1.6, sr); k < S(1.7, sr); k++) s2 += (double)o.L[k] * o.L[k] + (double)o.R[k] * o.R[k];
+    double rms = std::sqrt(s2 / (2.0 * S(0.1, sr)));
+    check(rms > 0.001, "amp RELEASE at max: still sounds a second after the key", fmt("rms %.4f", rms));
+}
+
 /* the rates: a note's pitch, the LFO's speed, the glide's and the envelopes' times are the same at any rate */
 void testRates()
 {
@@ -816,6 +833,7 @@ int main(int argc, char **argv)
     testPresets();
     testBuffers();
     testRates();
+    testRelease();
     testZipper(false);
     testFuzz();
     testSwitches();
