@@ -97,6 +97,7 @@ private:
     szoom::Driver zoom{*this, panel, (float)Prophet67Panel::W, (float)Prophet67Panel::H, p67::col::legend, p67::col::legend, &panel.sharp};   /* (the section zoom) */
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
     swtd::Tips tips { this, "problem-6-vst", kTips };
+    swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "problem-6-vst" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Editor)
 };
