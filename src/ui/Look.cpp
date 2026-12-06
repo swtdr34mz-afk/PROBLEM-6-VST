@@ -758,10 +758,19 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
         g.setGradientFill(ColourGradient(lcd::glassCentre(), r.getCentreX(), r.getCentreY(), lcd::glassEdge(),
                                          r.getX() - r.getWidth() * 0.08f, r.getY(), true));
         g.fillRect(r);
-        for (float lx : {0.22f, 0.78f}) {  /* the backlight's two lamps, low behind the glass */
-            auto lc = Point<float>(r.getX() + r.getWidth() * lx, r.getBottom());
-            g.setGradientFill(ColourGradient((lcd::dark ? Colours::white : lcd::glassCentre()).withAlpha(lcd::dark ? 0.025f : 0.10f), lc.x, lc.y,
-                                             Colours::transparentWhite, lc.x + r.getWidth() * 0.25f, lc.y, true));
+        /* warm light from behind the pane, as through a window lit from inside: two lamps hidden behind its corners
+           (top right the stronger, bottom left the softer); it fades long before the middle, the rest stays as it was */
+        const Colour warm(0xffffb468);
+        struct Lamp { float fx, fy, reach, a; };
+        const Lamp lamps[2] = {{1.0f, 0.0f, 0.55f, lcd::dark ? 0.16f : 0.20f}, {0.0f, 1.0f, 0.42f, lcd::dark ? 0.10f : 0.13f}};
+        for (const auto &l : lamps) {
+            auto c = Point<float>(r.getX() + r.getWidth() * l.fx, r.getY() + r.getHeight() * l.fy);
+            float reach = r.getWidth() * l.reach;
+            ColourGradient gr(warm.withAlpha(l.a), c.x, c.y, warm.withAlpha(0.0f), c.x + reach, c.y, true);
+            gr.addColour(0.18, warm.withAlpha(l.a * 0.72f));   /* (a bright core, then a long soft falloff) */
+            gr.addColour(0.45, warm.withAlpha(l.a * 0.28f));
+            gr.addColour(0.75, warm.withAlpha(l.a * 0.07f));
+            g.setGradientFill(gr);
             g.fillRect(r);
         }
         return;
