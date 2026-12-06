@@ -7,7 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- The LCD now glows warm from behind, like a window lit from inside at dusk: a hidden lamp behind the top right corner, golden there, a warm peach over the middle, a dim dusky rose to the darker bottom left.
+- The LCD now glows warm from behind, like a window lit from inside at dusk: a hidden lamp behind the top right corner, golden there, fading through a warm peach to a dusky rose, and a smaller, deeper red-amber one low behind the bottom left.
 
 ## 1.7.5
 - Tests: the amp envelope's longest release is checked on every build. <!-- no-announce -->

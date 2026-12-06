@@ -758,9 +758,8 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
         g.setGradientFill(ColourGradient(lcd::glassCentre(), r.getCentreX(), r.getCentreY(), lcd::glassEdge(),
                                          r.getX() - r.getWidth() * 0.08f, r.getY(), true));
         g.fillRect(r);
-        /* warm light from behind the pane, as a window lit from inside at dusk (Tom's photo): one lamp hidden behind
-           the top right corner - golden orange there, a warm peach over the middle, a dim dusky rose to the bottom
-           left, the darkest corner */
+        /* warm light from behind the pane, as a window lit from inside at dusk (Tom's photo): the main lamp hidden behind
+           the top right corner - golden orange there, a warm peach over the middle, a dim dusky rose further on */
         const float k = lcd::dark ? 0.75f : 1.0f;
         auto lamp = Point<float>(r.getRight(), r.getY());
         float diag = r.getTopRight().getDistanceFrom(r.getBottomLeft());
@@ -773,11 +772,17 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
             g.setGradientFill(gr);
             g.fillRect(r);
         }
-        {                                   /* the bottom left, farthest from the lamp: a little darker */
-            auto c = r.getBottomLeft();
-            g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.14f), c.x, c.y, Colours::black.withAlpha(0.0f),
-                                             c.x + r.getWidth() * 0.55f, c.y, true));
-            g.fillRect(r);
+        {   /* a second lamp behind the bottom left, not the same: lower and smaller, a deeper red-amber, its light spread
+               wide and flat along the bottom edge (an ellipse), weaker than the one top right */
+            Graphics::ScopedSaveState ss(g);
+            auto c = r.getBottomLeft().translated(r.getWidth() * 0.06f, 0.0f);
+            g.addTransform(AffineTransform::scale(1.0f, 0.55f, c.x, c.y));
+            float reach = r.getWidth() * 0.42f;
+            ColourGradient gr(Colour(0xffff9050).withAlpha(0.20f * k), c.x, c.y, Colour(0xffa06070).withAlpha(0.0f), c.x + reach, c.y, true);
+            gr.addColour(0.25, Colour(0xfff08058).withAlpha(0.13f * k));
+            gr.addColour(0.60, Colour(0xffc07070).withAlpha(0.05f * k));
+            g.setGradientFill(gr);
+            g.fillRect(r.withY(c.y - r.getHeight() * 2.0f).withHeight(r.getHeight() * 2.2f));   /* (the area in the squeezed space) */
         }
         return;
     }
