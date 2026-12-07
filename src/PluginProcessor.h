@@ -83,6 +83,7 @@ public:
     int writePreset(const juce::String &name);   /* the sound as it is now, kept under this name: its program number */
     /* LOAD P6 SYSEX: a Prophet-6 SysEx file's programs, written as the user's own (Presets/P6 LIBRARY): how many */
     int importP6(const juce::File &syx);
+    int lastImportedP6 = -1;   /* the first program number of the last import */
     static juce::File p6Folder() { return presetFolder().getChildFile("P6 LIBRARY"); }
     const uint8_t *programData(int index) const;   /* DELAY SYNC on: TIME shows notes (for the host's and the editor's text) */
     juce::AudioProcessorValueTreeState apvts;

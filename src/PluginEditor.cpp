@@ -1209,10 +1209,26 @@ void Prophet67Panel::loadP6()
         if (f == juce::File())
             return;
         int n = self->proc.importP6(f);
-        juce::String msg = n > 0 ? juce::String(n) + " Prophet-6 programs are now in the program menu, under P6 LIBRARY.\n\n"
-                                       "They are kept in Documents/PROBLEM 6/Presets/P6 LIBRARY, as programs of your own."
-                                 : juce::String("No Prophet-6 programs were found in this file.");
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "LOAD P6 SYSEX", msg);
+        auto folder = Prophet67Processor::p6Folder();
+        if (n <= 0) {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "LOAD P6 SYSEX",
+                                                   "No Prophet-6 programs could be read from this file or written to\n" + folder.getFullPathName());
+            return;
+        }
+        /* straight to the first one, so it is on the display and under the keys at once */
+        auto &proc = self->proc;
+        for (int i = Prophet67Processor::NFACTORY; i < proc.programCount(); i++)
+            if (proc.userPresets[(size_t)(i - Prophet67Processor::NFACTORY)].p6 == proc.lastImportedP6) {
+                proc.setCurrentProgram(i);
+                break;
+            }
+        juce::String msg = (n == 1 ? juce::String("1 Prophet-6 program is") : juce::String(n) + " Prophet-6 programs are")
+                         + " now loaded and in the program menu, under P6 LIBRARY.\n\nThe files are in:\n" + folder.getFullPathName();
+        juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, "LOAD P6 SYSEX", msg, "OK", "OPEN FOLDER", nullptr,
+                                           juce::ModalCallbackFunction::create([folder](int r) {
+                                               if (r == 0)
+                                                   folder.revealToUser();
+                                           }));
         self->repaint();
     });
 }
