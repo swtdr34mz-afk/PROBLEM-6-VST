@@ -228,34 +228,43 @@ void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int 
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int w = jmax(1, (int)std::ceil(r.getWidth() * sc)), h = jmax(1, (int)std::ceil(r.getHeight() * sc));
     Image img(Image::RGB, w, h, false);
-    Random rnd(seed * 977 + 5);
-    float ph[6], fq[6], am[6];
-    for (int i = 0; i < 6; i++) { ph[i] = rnd.nextFloat() * 6.28f; fq[i] = 0.5f + 2.5f * rnd.nextFloat(); am[i] = 2.0f + 6.0f * rnd.nextFloat(); }
-    auto hsh = [](int a, int b) { uint32 x = (uint32)a * 374761393u + (uint32)b * 668265263u; x = (x ^ (x >> 13)) * 1274126177u; return (float)((x ^ (x >> 16)) & 0xffff) / 65535.0f; };
+    auto hsh = [seed](int a, int b) { uint32 x = (uint32)a * 374761393u + (uint32)b * 668265263u + (uint32)seed * 2246822519u;
+                                       x = (x ^ (x >> 13)) * 1274126177u; return (float)((x ^ (x >> 16)) & 0xffff) / 65535.0f; };
+    auto vn = [&](float x, float y) {    /* value noise, smooth */
+        int xi = (int)std::floor(x), yi = (int)std::floor(y);
+        float fx = x - (float)xi, fy = y - (float)yi;
+        fx = fx * fx * (3.0f - 2.0f * fx); fy = fy * fy * (3.0f - 2.0f * fy);
+        float a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1);
+        return (a + (b - a) * fx) * (1.0f - fy) + (c + (d - c) * fx) * fy;
+    };
+    auto to8 = [](float c) { return (uint8)jlimit(0, 255, (int)(255.0f * std::pow(jlimit(0.0f, 1.0f, c), 1.0f / 2.2f) + 0.5f)); };
     {
         Image::BitmapData bd(img, Image::BitmapData::writeOnly);
         for (int y = 0; y < h; y++) {
-            float v = (float)y / sc;
+            const float v = (float)y / sc;
             for (int x = 0; x < w; x++) {
-                float u = (float)x / sc;
-                /* the grain runs along the cheek, wandering a little */
-                float warp = 0.0f;
-                for (int i = 0; i < 3; i++) warp += am[i] * std::sin(v * 0.004f * fq[i] * 6.28f + ph[i]);
-                float q = (u + warp * 0.12f) * 0.55f + 0.3f * std::sin(v * 0.006f + ph[3]);
-                float ring = 0.5f + 0.5f * std::sin(q * 6.28f / 3.2f + 1.3f * std::sin(q * 0.7f + ph[4]));
-                ring = std::pow(ring, 2.2f);
-                float fine = hsh((int)(u * 3.0f + warp), (int)(v * 0.25f)) * 0.5f + hsh((int)(u * 7.0f), (int)(v * 0.6f)) * 0.5f;
-                float pore = hsh((int)(u * 2.0f), (int)(v * 1.3f)) > 0.985f ? 0.55f : 1.0f;
-                float t = 0.62f + 0.22f * (1.0f - ring) + 0.10f * fine;
-                float rr = 0.125f * t, gg = 0.066f * t, bb = 0.034f * t;
-                /* the inner edge, rounded over: darker towards the panel; a soft sheen down the middle */
-                float e = right ? u / r.getWidth() : 1.0f - u / r.getWidth();
-                float edge = 1.0f - 0.55f * std::pow(jmax(0.0f, 1.0f - e * 3.2f), 2.0f);
-                float sheen = 0.025f * std::exp(-std::pow((u / r.getWidth() - 0.45f) / 0.25f, 2.0f)) * (0.7f + 0.3f * std::sin(v * 0.01f));
-                rr = (rr * pore * edge + sheen) * (0.92f + 0.08f * (1.0f - v / r.getHeight()));
-                gg = (gg * pore * edge + sheen * 0.85f) * (0.92f + 0.08f * (1.0f - v / r.getHeight()));
-                bb = (bb * pore * edge + sheen * 0.7f) * (0.92f + 0.08f * (1.0f - v / r.getHeight()));
-                auto to8 = [](float c) { return (uint8)jlimit(0, 255, (int)(255.0f * std::pow(jlimit(0.0f, 1.0f, c), 1.0f / 2.2f) + 0.5f)); };
+                const float u = (float)x / sc, e = right ? u / r.getWidth() : 1.0f - u / r.getWidth();
+                /* the grain: long lines down the cheek, swept into the walnut's arches and flames by a slow warp */
+                float warp = 30.0f * (vn(v * 0.0032f, 3.1f) - 0.5f) + 9.0f * (vn(v * 0.012f, u * 0.03f + 7.0f) - 0.5f)
+                             + 1.2f * (vn(v * 0.08f, u * 0.1f) - 0.5f);
+                float gq = (u + warp) / (3.2f + 3.0f * vn(u * 0.05f + 2.0f, v * 0.004f)) + 0.35f * std::sin(v * 0.009f + (float)seed);
+                float t = gq - std::floor(gq);
+                float late = std::exp(-std::pow((t - 0.78f) / 0.12f, 2.0f));             /* (the dark late wood of each ring) */
+                float figure = vn(u * 0.06f + 11.0f, v * 0.012f);                          /* (the figure: lighter and darker drifts) */
+                float fibre = (vn((u + warp) * 2.5f, v * 0.05f) - 0.5f) * 0.16f;
+                float pore = hsh((int)((u + warp) * 3.0f), (int)(v * 0.07f)) > 0.97f ? 0.84f : 1.0f;   /* (open pores: short dark dashes) */
+                float swirl = vn(u * 0.035f + 4.0f, v * 0.0065f);
+                float k = (0.68f + 0.58f * figure) * (1.0f - 0.48f * late) * (1.0f - 0.35f * std::max(0.0f, swirl - 0.55f) * 2.2f) * (1.0f + fibre) * pore;
+                float rr = 0.225f * k, gg = 0.100f * k, bb = 0.046f * k;
+                /* oiled satin: a soft sheen down the middle; the inner edge rounded over, catching the lamp, then its shadow */
+                float sheen = 0.018f * std::exp(-std::pow((e - 0.55f) / 0.22f, 2.0f)) * (0.6f + 0.4f * vn(v * 0.01f, 5.0f));
+                float edge = e < 0.10f ? 0.55f + 4.5f * e : 1.0f;
+                float lip = std::exp(-std::pow((e - 0.11f) / 0.025f, 2.0f)) * 0.03f;
+                float outer = e > 0.92f ? 1.0f - (e - 0.92f) * 4.0f : 1.0f;
+                float fall = 0.9f + 0.1f * (1.0f - v / r.getHeight());
+                rr = (rr * edge * outer + sheen + lip) * fall;
+                gg = (gg * edge * outer + sheen * 0.8f + lip * 0.85f) * fall;
+                bb = (bb * edge * outer + sheen * 0.6f + lip * 0.7f) * fall;
                 bd.setPixelColour(x, y, Colour(to8(rr), to8(gg), to8(bb)));
             }
         }
@@ -618,6 +627,10 @@ static juce::Path segment(float x0, float y0, float x1, float y1, float t)   /* 
     return p;
 }
 
+/* the digits' colour: red, or in the OG look cyan (the LCD's, its lit buttons') */
+static juce::Colour segOnC() { return rendered ? juce::Colour(0xff36e8ff) : col::segOn; }
+static juce::Colour segOffC() { return rendered ? juce::Colour(0xff0a2c33) : col::segOff; }
+
 void drawSegWindow(juce::Graphics &g, juce::Rectangle<float> r)
 {
     if (lcd::active) {                   /* the LCD: no window of its own, the glass is the display; a thin frame */
@@ -629,7 +642,7 @@ void drawSegWindow(juce::Graphics &g, juce::Rectangle<float> r)
     g.fillRoundedRectangle(r.expanded(3.0f), 3.0f);
     g.setColour(Colours::white.withAlpha(0.10f));
     g.drawRoundedRectangle(r.expanded(3.0f), 3.0f, 1.0f);
-    g.setGradientFill(ColourGradient(Colour(0xff230604), r.getX(), r.getY(), Colour(0xff120303), r.getX(), r.getBottom(), false));
+    g.setGradientFill(ColourGradient(rendered ? Colour(0xff06191d) : Colour(0xff230604), r.getX(), r.getY(), rendered ? Colour(0xff030b0d) : Colour(0xff120303), r.getX(), r.getBottom(), false));
     g.fillRect(r);
     g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.06f), r.getX(), r.getY(), Colours::transparentWhite, r.getX(),
                                      r.getY() + r.getHeight() * 0.45f, false));
@@ -735,10 +748,10 @@ void drawSegText(juce::Graphics &g, juce::Rectangle<float> r, const juce::String
                 continue;
             }
             if (lit) {
-                g.setColour(col::segOn.withAlpha(0.28f));
+                g.setColour(segOnC().withAlpha(0.28f));
                 g.strokePath(segs[s], PathStrokeType(t * 0.9f, PathStrokeType::mitered, PathStrokeType::rounded));
             }
-            g.setColour(lit ? col::segOn : col::segOff);
+            g.setColour(lit ? segOnC() : segOffC());
             g.fillPath(segs[s]);
         }
         auto dp = Rectangle<float>(t, t).withCentre({x + w + t * 0.55f, y + h - t * 0.5f});
@@ -748,7 +761,7 @@ void drawSegText(juce::Graphics &g, juce::Rectangle<float> r, const juce::String
             lcd::fill(g, pp, cs[(size_t)i].second);
             continue;
         }
-        g.setColour(cs[(size_t)i].second ? col::segOn : col::segOff);
+        g.setColour(cs[(size_t)i].second ? segOnC() : segOffC());
         g.fillEllipse(dp);
     }
 }
@@ -864,10 +877,10 @@ void drawSeg14Text(juce::Graphics &g, juce::Rectangle<float> r, const juce::Stri
                 continue;
             }
             if (lit) {
-                g.setColour(col::segOn.withAlpha(0.25f));
+                g.setColour(segOnC().withAlpha(0.25f));
                 g.strokePath(segs[s], PathStrokeType(t * 0.8f, PathStrokeType::mitered, PathStrokeType::rounded));
             }
-            g.setColour(lit ? col::segOn : col::segOff.withAlpha(0.55f));
+            g.setColour(lit ? segOnC() : segOffC().withAlpha(0.55f));
             g.fillPath(segs[s]);
         }
         auto dp = Rectangle<float>(t, t).withCentre({x + w + t * 0.7f, y + h - t * 0.5f});
@@ -877,7 +890,7 @@ void drawSeg14Text(juce::Graphics &g, juce::Rectangle<float> r, const juce::Stri
             lcd::fill(g, pp, cs[(size_t)i].second);
             continue;
         }
-        g.setColour(cs[(size_t)i].second ? col::segOn : col::segOff);
+        g.setColour(cs[(size_t)i].second ? segOnC() : segOffC());
         g.fillEllipse(dp);
     }
 }
