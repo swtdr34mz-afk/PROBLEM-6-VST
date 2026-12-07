@@ -194,7 +194,14 @@ int Prophet67Processor::importP6(const juce::File &syx)
     lastImportedP6 = -1;
     for (auto &pr : progs) {
         int num = pr.number >= 0 ? pr.number : 900 + juce::jmin(99, edit++);   /* an edit buffer: 900.. */
-        auto name = juce::String(pr.name).toUpperCase();
+        auto name = juce::String(pr.name).trim();
+        /* an edit buffer still called "Basic Program" (the Prophet-6's default) or nameless: the file's name says more */
+        if (pr.number < 0 && (name.isEmpty() || name.equalsIgnoreCase("Basic Program"))) {
+            name = syx.getFileNameWithoutExtension().trim();
+            if (edit > 1)
+                name << " " << edit;
+        }
+        name = name.toUpperCase();
         juce::XmlElement xml("PROPHET67PRESET");
         xml.setAttribute("name", name);
         xml.setAttribute("version", 1);
