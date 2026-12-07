@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: in the OG skin the effects with more than three controls (reverb, space, delay) now show all of their knobs.
 
 ## 1.7.9
 - New: SKIN button (under PHONE): pick the look from a list.
