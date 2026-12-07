@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- LFO noise (RANDOM with FREQUENCY at the top) is now a real white-noise hiss on the cutoff and the pitch instead of a low gurgle.
 
 ## 1.7.9
 - New: SKIN button (under PHONE): pick the look from a list.

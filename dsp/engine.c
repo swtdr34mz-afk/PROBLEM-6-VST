@@ -1420,7 +1420,13 @@ static void lfo_block(uint32_t n)
         if (!lfo_fast[k])                /* (just turned fast: the CV starts where the LFO is) */
             lfo_cv[k][0] = lfo_cv[k][1] = lfo_now[k];
         lfo_fast[k] = 1;
+        /* (the noise: white, as the Prophet-6's: the CV's poles opened up to 9 kHz, so it is a hiss on the cutoff
+         * and the pitch, not a gurgle) */
+#ifdef P67_PLUGIN
+        a = 1.0f - fm_expf(-6.2831853f * (P.lfo_noise && k == 0 ? fm_minf(9000.0f, 0.2f * SR) : 1600.0f) / SR);
+#else
         a = 1.0f - fm_expf(-6.2831853f * 1600.0f / SR);
+#endif
         b = 1.0f - a;
         /* white noise through the CV's two poles keeps a fraction of its power, a^4 (1 + b^2) / (1 - b^2)^3: made
          * up, so the noise moves the cutoff as far as a full-scale S+H would (rms 0.58), at any sample rate */
