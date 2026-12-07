@@ -916,7 +916,10 @@ void Prophet67Panel::selectFx(int f)
     fxShown = nullptr;
     for (auto &[c, ef] : fxControls)
         c->setVisible(ef == f);
-    repaint(juce::Rectangle<int>(X0, 400, X1 - X0, 124));
+    if (p67::rendered)                   /* (the OG skin: its knobs' bodies and scales are in the panel's picture) */
+        redrawPanel();
+    else
+        repaint(juce::Rectangle<int>(X0, 400, X1 - X0, 124));
 }
 
 juce::String Prophet67Panel::fxValueText() const
