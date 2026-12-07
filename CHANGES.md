@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.7.7
 - Fix: LOAD P6 SYSEX now goes straight to the first loaded program, shows the real folder the files went to (it can be AppData or a OneDrive Documents folder instead of Documents) and has an OPEN FOLDER button. A file that could not be written is no longer counted. (Thanks Emiliohlz22 for the report!)
 
 ## 1.7.6
