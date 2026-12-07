@@ -1016,7 +1016,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
                     played.push_back(kn->getBounds().toFloat().getTopLeft() + kn->cap().getCentre());
             }
         }
-    rvart::wear(g, panel, 1.0f, played, keepOut);
+    rvart::wear(g, panel, 1.0f / juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), played, keepOut);   /* (its dust as fine as the screen) */
     /* (the powder coat is matte: no broken mirror of the lamp in it, only its fall-off) */
     /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
      * lights and presses drawn by themselves on top */

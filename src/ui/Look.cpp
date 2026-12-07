@@ -719,6 +719,26 @@ void drawSegGlass(juce::Graphics &g, juce::Rectangle<float> r)
     }
 }
 
+/* a lit segment, as a diffused LED shows it: a soft bloom round it, its face even, its edge a shade deeper */
+static void litSegment(juce::Graphics &g, const juce::Path &seg, float t)
+{
+    using namespace juce;
+    for (int i = 4; i >= 1; i--) {
+        g.setColour(segOnC().withAlpha(0.055f));
+        g.strokePath(seg, PathStrokeType(t * 0.32f * (float)i, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    g.setColour(segOnC());
+    g.fillPath(seg);
+    g.setColour(segOnC().interpolatedWith(Colours::white, 0.35f).withAlpha(0.35f));   /* (the face: a touch brighter inside) */
+    auto b = seg.getBounds();
+    g.saveState();
+    g.reduceClipRegion(seg);
+    g.fillRect(b.reduced(b.getWidth() * 0.22f, b.getHeight() * 0.22f));
+    g.restoreState();
+    g.setColour(segOnC().darker(0.5f).withAlpha(0.45f));
+    g.strokePath(seg, PathStrokeType(jmax(0.4f, t * 0.06f)));
+}
+
 void drawSegText(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &text, int n)
 {
     using namespace juce;
@@ -753,6 +773,10 @@ void drawSegText(juce::Graphics &g, juce::Rectangle<float> r, const juce::String
             bool lit = (cs[(size_t)i].first >> s) & 1;
             if (lcd::active) {
                 lcd::fill(g, segs[s], lit);
+                continue;
+            }
+            if (lit && rendered) {
+                litSegment(g, segs[s], t);
                 continue;
             }
             if (lit) {
@@ -884,6 +908,10 @@ void drawSeg14Text(juce::Graphics &g, juce::Rectangle<float> r, const juce::Stri
                 lcd::fill(g, segs[s], lit);
                 continue;
             }
+            if (lit && rendered) {
+                litSegment(g, segs[s], t);
+                continue;
+            }
             if (lit) {
                 g.setColour(segOnC().withAlpha(0.25f));
                 g.strokePath(segs[s], PathStrokeType(t * 0.8f, PathStrokeType::mitered, PathStrokeType::rounded));
@@ -997,6 +1025,22 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
                 cl.setPixelAt(x, y, (a > 0 ? Colours::white : Colours::black).withAlpha(std::abs(a) * (a > 0 ? 0.035f : 0.06f)));
             }
         g.drawImage(cl, r, RectanglePlacement::stretchToFit);
+        /* the powder coat's fine sand grain, at the screen's own pixels (sharp on a 4K screen too) */
+        const float psc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        Image tile(Image::ARGB, 256, 256, true);
+        {
+            Image::BitmapData bd(tile, Image::BitmapData::writeOnly);
+            Random tr(seed + 5);
+            for (int y = 0; y < 256; y++)
+                for (int x = 0; x < 256; x++) {
+                    float n = tr.nextFloat() - 0.5f;
+                    float a = std::abs(n) * 0.13f;
+                    if (tr.nextFloat() > 0.996f) { n = 0.5f; a = 0.10f + 0.10f * tr.nextFloat(); }   /* (a brighter fleck now and then) */
+                    bd.setPixelColour(x, y, (n > 0 ? Colours::white : Colours::black).withAlpha(a));
+                }
+        }
+        g.setFillType(FillType(tile, AffineTransform::scale(1.0f / psc)));
+        g.fillRect(r);
     }
     Random rnd(seed);                    /* a matte finish */
     for (int i = 0; i < dots; i++) {

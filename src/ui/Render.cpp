@@ -27,7 +27,7 @@ inline float hash2(int x, int y, int s)
 }
 V3 LAMP = nrm({ LX * 0.62f, LY * 0.62f, 0.78f });
 V3 FILL = nrm({ 0.55f, 0.35f, 0.75f });                       /* (the room: dim, from the other side and in front) */
-V3 LAMPS[5];                                                  /* (the lamp a broad box: a few directions round it) */
+V3 LAMPS[16];                                                 /* (the lamp a broad box: directions spread over it) */
 float HARD = 0.55f;                                           /* (0: a big soft box, 1: a small hard lamp) */
 const V3 EYE = nrm({ 0.0f, VIEW_TAN, 1.0f });
 
@@ -182,6 +182,10 @@ void setLight(const Light &l)
     LAMPS[0] = L;
     LAMPS[1] = nrm({ L.x + s, L.y, L.z }); LAMPS[2] = nrm({ L.x - s, L.y, L.z });
     LAMPS[3] = nrm({ L.x, L.y + s, L.z }); LAMPS[4] = nrm({ L.x, L.y - s, L.z });
+    for (int i = 5; i < 16; i++) {          /* (HQ: more of the box, on a golden spiral: a smooth soft shadow edge, 4K too) */
+        float q = std::sqrt(((float)i - 4.5f) / 11.0f) * s * 1.25f, a = (float)i * 2.39996f;
+        LAMPS[i] = nrm({ L.x + q * std::cos(a), L.y + q * std::sin(a), L.z });
+    }
 }
 const Light &light() { return current; }
 void lightVector(float &x, float &y, float &z) { x = LAMP.x; y = LAMP.y; z = LAMP.z; }
@@ -479,7 +483,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     const bool hq = isHQ();
     /* (HQ: nine samples a pixel on an ordinary screen, four on a sharp one: the turned aluminium's fine rings clean) */
     const float dens = g.getInternalContext().getPhysicalPixelScaleFactor();
-    const int NS = hq ? (dens >= 1.5f ? 4 : 9) : (dens >= 1.5f ? 1 : 2), NL = hq ? 5 : 1;
+    const int NS = hq ? (dens >= 1.5f ? 4 : 9) : (dens >= 1.5f ? 1 : 2), NL = hq ? 16 : 1;
     float jdx, jdy, jsz, jrot;
     knobJitter(seed, jmin(r.getWidth(), r.getHeight()), jdx, jdy, jsz, jrot);
     if (!hq) seed = seed % 6;                                  /* (SQ: six of each size and plastic, shared) */
@@ -526,7 +530,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
             rows(W, [&](int py) {
                 for (int px = 0; px < W; px++) {
                     V3 acc{ 0, 0, 0 };
-                    float cov = 0.0f, sh = 0.0f;
+                    float cov = 0.0f, sh = 0.0f, pixShade = -1.0f;
                     for (int sub = 0; sub < NS; sub++) {
                         float sx = (float)px + (NS == 9 ? ((float)(sub % 3) + 0.5f) / 3.0f : NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) & 1)) - cx;
                         float sy = (float)py + (NS == 9 ? ((float)(sub / 3) + 0.5f) / 3.0f : NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) >> 1)) - cy;
@@ -540,7 +544,10 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             }
                         if (!hit || z <= 0.0f) {
                             /* the panel: the knob's shadow on it */
-                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) sh += panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
+                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) {   /* (once a pixel: its penumbra is its smoothing) */
+                                if (pixShade < 0.0f) pixShade = panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
+                                sh += pixShade;
+                            }
                             continue;
                         }
                         float lo = z, hi = zPrev;
