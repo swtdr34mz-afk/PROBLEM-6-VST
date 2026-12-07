@@ -96,7 +96,7 @@ struct KnobShape {
             s = std::sqrt(s);
             if (rib) *rib = s;
             float Rw = R * (1.0f - ribDepth * (1.0f - s)), Rs = R * rShoulder, Rt = R * rTop;
-            const float side = 0.95f;
+            const float side = 0.90f;
             if (r >= Rw) return 0.0f;
             if (r >= Rs) return H * side * juce::jmin(1.0f, (Rw - r) / (R * 0.02f));     /* (the black body: its wall, its rim) */
             if (zone) *zone = r >= Rt ? 3 : 2;                                           /* (the cap's chamfer, its face) */
@@ -452,7 +452,7 @@ inline juce::PixelARGB px4(V3 c, float a, float sh)   /* (the solid over its sha
 
 /* ---------------------------------------------------------------------------------- the knobs --- */
 static float knobR(float d) { return d * 0.5f * 0.84f; }
-constexpr float KNOB_TALL = 1.05f;   /* (the Rev2's knob: about as tall as it is wide) */
+constexpr float KNOB_TALL = 1.6f;    /* (the classic knob: tall, its fluted body seen below the cap) */
 static juce::Point<float> knobTop(juce::Rectangle<float> r, Tone tone)
 {
     const float d = juce::jmin(r.getWidth(), r.getHeight()), R = knobR(d), H = R * (tone == BLACK ? KNOB_TALL : 0.6f);
@@ -491,8 +491,9 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
             k.cap = true;
             k.ribs = 18.0f;
             k.ribDepth = 0.075f;
-            k.rTop = 0.83f;
-            k.rShoulder = 0.91f;
+            k.rTop = 0.74f;
+            k.rShoulder = 0.90f;   /* (inside the flutes' grooves: the cap's chamfer never reaches the wall) */
+            k.ribs = 20.0f;
         }
         const float polishA = vr.nextFloat() * 6.283f, polishW = 3.0f + 5.0f * vr.nextFloat();
         V3 alb = albedo(tone, 0.94f + 0.12f * vr.nextFloat());
@@ -630,6 +631,10 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             float pol = std::pow(0.5f + 0.5f * std::cos(aa - polishA), polishW) * use * 1.6f;
                             ks = (light ? 0.10f : 0.18f) + 0.22f * rib * (0.4f + pol);
                             shin = 20.0f + 36.0f * rib * (0.5f + pol);
+                            if (k.cap) {                                   /* (the classic's black flutes: satin, a soft sheen on the crests) */
+                                ks = 0.05f + 0.16f * rib * (0.5f + pol);
+                                shin = 12.0f + 22.0f * rib * (0.5f + pol);
+                            }
                             env = 0.06f;
                             float grime = (1.0f - rib) * (0.10f + 0.28f * use) * (0.6f + 0.8f * fbm(aa * 4.0f, zz * 3.0f, sd + 3))
                                           * (1.0f - 0.6f * pol) * (light ? 1.0f : 0.3f);
@@ -753,7 +758,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
         const bool printed = vr.nextFloat() < 0.3f;
         const float sink = down ? 0.9f * sc : 0.0f;
         const float shOff = down ? 0.5f : 1.0f;
-        const V3 base = rev2 ? V3{ 0.25f * tone, 0.33f * tone, 0.43f * tone } : dark ? V3{ 0.024f * tone, 0.024f * tone, 0.026f * tone } : V3{ 0.78f * tone, 0.775f * tone * (1.0f - yel * 0.4f), 0.75f * tone * (1.0f - yel) };
+        const V3 base = rev2 ? V3{ 0.25f * tone, 0.33f * tone, 0.43f * tone } : dark ? V3{ 0.024f * tone, 0.024f * tone, 0.026f * tone } : V3{ 0.40f * tone, 0.405f * tone * (1.0f - yel * 0.4f), 0.41f * tone * (1.0f - yel) };   /* (the classic's light grey) */
         auto box = [&](float x, float y, float bw, float bh, float br) {
             float qx = std::fabs(x) - (bw - br), qy = std::fabs(y) - (bh - br);
             float o = std::sqrt(jmax(qx, 0.0f) * jmax(qx, 0.0f) + jmax(qy, 0.0f) * jmax(qy, 0.0f));

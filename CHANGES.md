@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: OG LOOK button (under PHONE) brings back the classic panel, rebuilt: graphite powder-coat panel, walnut cheeks, tall fluted knobs with aluminium caps (each worn its own way), stepped grey program keys with LEDs, a red WRITE key. LCD LOOK switches back.
 
 ## 1.7.8
 - Fix: LOAD P6 SYSEX: a single-sound file that still carries the Prophet-6 default name "Basic Program" now shows up under its file name (e.g. BELBASSOP6-1) in P6 LIBRARY, so it is easy to find. (Thanks Emiliohlz22!)

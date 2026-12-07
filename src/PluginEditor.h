@@ -42,6 +42,9 @@ public:
     void openLight();
     void paintOverChildren(juce::Graphics &) override;
     juce::Component *lightButton = nullptr;
+    /* the look: OG (the classic panel, rendered) or the LCD; its buttons, shown for the one in use */
+    std::vector<juce::Component *> lcdButtons, ogButtons;
+    void setLook(bool og);
     /* the panel's picture made again */
     void redrawPanel()
     {

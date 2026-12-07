@@ -47,6 +47,8 @@ void drawKnobScale(juce::Graphics &, juce::Rectangle<float> r, float a0, float a
 /* over a rendered button's cap: lit red, pressed, under the mouse */
 void drawButtonLight(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over);
 /* an end cheek of dark anodised, brushed aluminium (right: the right one) */
+void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int seed);
+void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base, bool led, bool hasLed, bool down, bool over);
 void drawMetalCheek(juce::Graphics &, juce::Rectangle<float> r, bool right, int seed);
 void drawScrew(juce::Graphics &, juce::Point<float> c, float r);
 void drawLed(juce::Graphics &, juce::Point<float> c, float r, float level);
