@@ -257,6 +257,32 @@ static void ev_put(int type, int id, int note, float vel) { ev_put2(type, id, no
 
 /* ------------------------------------------------------------- the patch --- */
 static float env_seconds(int v) { return 0.001f * fm_exp2f((float)v * (14.2877f / 127.0f)); }   /* 1 ms .. 20 s */
+#ifdef P67_PLUGIN
+/* the envelopes' knobs as a Sequential's are: measured on a Take 5 (the same generation of Sequential envelopes; its
+ * AMP envelope, both takes averaged) until a Prophet-6 is measured. The knob's place (0..100 %) -> seconds: the attack
+ * to the top, decay and release to -60 dB. Between the points: straight in log time */
+static const float ENV_PCT[13] = {0, 8, 17, 25, 33, 42, 50, 58, 67, 75, 83, 92, 100};
+static const float ENV_ATT[13] = {0.001f, 0.025f, 0.059f, 0.114f, 0.19f, 0.307f, 0.506f, 0.78f, 1.29f, 1.87f, 2.71f, 3.32f, 4.06f};
+static const float ENV_DEC[13] = {0.025f, 0.069f, 0.128f, 0.245f, 0.416f, 0.685f, 1.124f, 1.81f, 3.32f, 5.69f, 10.4f, 15.2f, 23.7f};
+static const float ENV_REL[13] = {0.031f, 0.089f, 0.249f, 0.484f, 0.82f, 1.35f, 2.2f, 3.62f, 6.75f, 11.7f, 21.6f, 31.7f, 48.3f};
+static float env_tab(const float *t, int v)
+{
+    float x = (float)v * (100.0f / 127.0f), f;
+    int i = 0;
+    while (i < 11 && x > ENV_PCT[i + 1])
+        i++;
+    f = (x - ENV_PCT[i]) / (ENV_PCT[i + 1] - ENV_PCT[i]);
+    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    return fm_expf(fm_logf(t[i]) + f * (fm_logf(t[i + 1]) - fm_logf(t[i])));
+}
+#define ENV_A(v) (env_tab(ENV_ATT, v) * 0.6824f)      /* (to 1 from nought, aiming at 1.3: 1 / ln(1.3 / 0.3)) */
+#define ENV_D(v) (env_tab(ENV_DEC, v) * 0.14476f)     /* (-60 dB: 1 / ln(1000)) */
+#define ENV_R(v) (env_tab(ENV_REL, v) * 0.14476f)
+#else
+#define ENV_A(v) (env_seconds(v) * 0.6824f)
+#define ENV_D(v) (env_seconds(v) * 0.2171f)
+#define ENV_R(v) (env_seconds(v) * 0.2171f)
+#endif
 static float cutoff_oct(float v) { return 4.321928f + v * (9.965784f / 255.0f); }   /* log2: 20 Hz .. 20 kHz, 0..255 */
 static float sq_sign(float x) { return x * fm_fabsf(x); }
 
@@ -360,12 +386,12 @@ void eng_patch(const uint8_t *p)
         CV->cdrive = 1.4f * (1.0f + 0.45f * a * V_DEC[i]);
         /* the envelopes: an RC's curve. Attack aims past the top (1.3) and stops at 1; decay and release fall to
          * where they go; the times are where a decay is down 40 dB */
-        v->ka_f = k_of(env_seconds(p[P_FA]) * tf * 0.6824f);
-        v->kd_f = k_of(env_seconds(p[P_FD]) * td * 0.2171f);
-        v->kr_f = k_of(env_seconds(p[P_FR]) * tr * 0.2171f);
-        v->ka_a = k_of(env_seconds(p[P_AA]) * tf * 0.6824f);
-        v->kd_a = k_of(env_seconds(p[P_AD]) * td * 0.2171f);
-        v->kr_a = k_of(env_seconds(p[P_AR]) * tr * 0.2171f);
+        v->ka_f = k_of(ENV_A(p[P_FA]) * tf);
+        v->kd_f = k_of(ENV_D(p[P_FD]) * td);
+        v->kr_f = k_of(ENV_R(p[P_FR]) * tr);
+        v->ka_a = k_of(ENV_A(p[P_AA]) * tf);
+        v->kd_a = k_of(ENV_D(p[P_AD]) * td);
+        v->kr_a = k_of(ENV_R(p[P_AR]) * tr);
         CV->gl = fm_cosf(th);
         CV->gr = fm_sinf(th);
         CV->far = pan < 0.0f ? 1u : 0u;   /* the side away from it hears it a little later */
