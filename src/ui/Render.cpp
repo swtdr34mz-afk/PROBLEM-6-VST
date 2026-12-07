@@ -453,6 +453,16 @@ inline juce::PixelARGB px4(V3 c, float a, float sh)   /* (the solid over its sha
 /* ---------------------------------------------------------------------------------- the knobs --- */
 static float knobR(float d) { return d * 0.5f * 0.84f; }
 constexpr float KNOB_TALL = 1.6f;    /* (the classic knob: tall, its fluted body seen below the cap) */
+/* each knob a hair off: pressed onto its shaft a little aside, a size off in the moulding, its line printed a degree
+ * or so turned (the same for its body and its line: from its seed) */
+static void knobJitter(int seed, float d, float &dx, float &dy, float &sz, float &rot)
+{
+    juce::Random j(seed * 977 + 3);
+    dx = (j.nextFloat() - 0.5f) * d * 0.03f;
+    dy = (j.nextFloat() - 0.5f) * d * 0.03f;
+    sz = 1.0f + (j.nextFloat() - 0.5f) * 0.035f;
+    rot = (j.nextFloat() - 0.5f) * 0.05f;
+}
 static juce::Point<float> knobTop(juce::Rectangle<float> r, Tone tone)
 {
     const float d = juce::jmin(r.getWidth(), r.getHeight()), R = knobR(d), H = R * (tone == BLACK ? KNOB_TALL : 0.6f);
@@ -470,6 +480,8 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     /* (HQ: nine samples a pixel on an ordinary screen, four on a sharp one: the turned aluminium's fine rings clean) */
     const float dens = g.getInternalContext().getPhysicalPixelScaleFactor();
     const int NS = hq ? (dens >= 1.5f ? 4 : 9) : (dens >= 1.5f ? 1 : 2), NL = hq ? 5 : 1;
+    float jdx, jdy, jsz, jrot;
+    knobJitter(seed, jmin(r.getWidth(), r.getHeight()), jdx, jdy, jsz, jrot);
     if (!hq) seed = seed % 6;                                  /* (SQ: six of each size and plastic, shared) */
     Random rnd(seed * 7919 + 13);
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
@@ -575,8 +587,8 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                                 float hl = std::hypot(hv.x, hv.y), tx = -ay, ty = ax;
                                 float across = hl > 1e-4f ? std::fabs(tx * hv.x + ty * hv.y) / hl : 0.0f;
                                 float bar = std::pow(jmax(0.0f, 1.0f - across), 16.0f) * (0.45f + 0.55f * (1.0f - dist / (Rp * k.rTop)));
-                                float rings = 0.85f + 0.15f * std::sin(dist / Rp * 520.0f + 5.0f * hash2((int)(dist * 0.7f), sd, 3));
-                                float v = (0.010f + 0.16f * bar + 0.035f * softbox(nn)) * rings;
+                                float rings = 0.70f + 0.30f * std::sin(dist / Rp * 520.0f + 5.0f * hash2((int)(dist * 0.7f), sd, 3));
+                                float v = (0.016f + 0.16f * bar + 0.045f * softbox(nn)) * rings;
                                 float lampSpot = std::pow(jmax(0.0f, dot3(nn, hv)), 90.0f) * 0.18f;
                                 v += lampSpot;
                                 cs = { v * 0.97f, v * 0.985f, v * 1.0f };
@@ -632,7 +644,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             ks = (light ? 0.10f : 0.18f) + 0.22f * rib * (0.4f + pol);
                             shin = 20.0f + 36.0f * rib * (0.5f + pol);
                             if (k.cap) {                                   /* (the classic's black flutes: satin, a soft sheen on the crests) */
-                                ks = 0.05f + 0.16f * rib * (0.5f + pol);
+                                ks = 0.07f + 0.26f * rib * (0.5f + pol);
                                 shin = 12.0f + 22.0f * rib * (0.5f + pol);
                             }
                             env = 0.06f;
@@ -657,7 +669,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
         it = made.emplace(key, img).first;
     }
     g.setOpacity(1.0f);
-    g.drawImage(it->second, Rectangle<float>(S, S).withCentre(c), RectanglePlacement::stretchToFit);
+    g.drawImage(it->second, Rectangle<float>(S * jsz, S * jsz).withCentre(c.translated(jdx, jdy)), RectanglePlacement::stretchToFit);
     /* dust on the top, more of it at the foot of the ribs (the side away from the hand) */
     {
         auto tc = c.translated(0.0f, -H * VIEW_TAN);
@@ -693,9 +705,12 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
 void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep, Tone tone, int seed)
 {
     using namespace juce;
-    const float d = jmin(r.getWidth(), r.getHeight()), rt = knobR(d) * (tone == BLACK ? 0.83f * 0.97f : 0.72f);
-    const Point<float> c = knobTop(r, tone);
-    const float ang = -sweep * MathConstants<float>::pi + pos * 2.0f * sweep * MathConstants<float>::pi;
+    const float d = jmin(r.getWidth(), r.getHeight());
+    float jdx = 0.0f, jdy = 0.0f, jsz = 1.0f, jrot = 0.0f;
+    if (seed != 0) knobJitter(seed, d, jdx, jdy, jsz, jrot);
+    const float rt = knobR(d) * jsz * (tone == BLACK ? 0.74f * 0.97f : 0.72f);
+    const Point<float> c = knobTop(r, tone).translated(jdx, jdy);
+    const float ang = -sweep * MathConstants<float>::pi + pos * 2.0f * sweep * MathConstants<float>::pi + jrot;
     auto p0 = c.getPointOnCircumference(rt * 0.16f, ang), p1 = c.getPointOnCircumference(rt * 0.93f, ang);
     const float w = jmax(1.2f, d * (tone == BLACK ? 0.038f : 0.05f));
     const bool darkLine = tone == WHITE;

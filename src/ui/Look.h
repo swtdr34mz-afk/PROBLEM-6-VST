@@ -57,6 +57,7 @@ void drawButton(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, 
 /* a red seven-segment display: its window, then n characters of text (what seven segments can show) */
 void drawKeycap(juce::Graphics &, juce::Rectangle<float> r, bool led, bool hasLed, bool down, bool over, bool dark = false);
 void drawSegWindow(juce::Graphics &, juce::Rectangle<float> r);
+void drawSegGlass(juce::Graphics &, juce::Rectangle<float> r);   /* (over the digits: the glass's reflections) */
 void drawSegText(juce::Graphics &, juce::Rectangle<float> r, const juce::String &text, int n);
 /* the same with fourteen segments (letters that read) */
 void drawSeg14Text(juce::Graphics &, juce::Rectangle<float> r, const juce::String &text, int n);

@@ -1017,7 +1017,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
             }
         }
     rvart::wear(g, panel, 1.0f, played, keepOut);
-    rvart::lampReflection(g, panel, 1.0f);
+    /* (the powder coat is matte: no broken mirror of the lamp in it, only its fall-off) */
     /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
      * lights and presses drawn by themselves on top */
     int seed = 1;
@@ -1028,7 +1028,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
         if (auto *kn = dynamic_cast<Knob *>(c)) {
             auto rp = kn->getRotaryParameters();
             drawKnobScale(g, kn->dial() + o, rp.startAngleRadians, rp.endAngleRadians, (bool)kn->getProperties()["bipolar"]);
-            rvart::knobBody(g, kn->cap() + o, seed++, rvart::BLACK);
+            rvart::knobBody(g, kn->cap() + o, 1 + kn->getX() * 7 + kn->getY() * 131, rvart::BLACK);   /* (its seed: its line's too) */
         } else if (auto *b = dynamic_cast<p67::Button *>(c)) {
             auto cp = b->cap();
             if (!cp.isEmpty())
