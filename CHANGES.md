@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: LOAD P6 SYSEX: a single-sound file that still carries the Prophet-6 default name "Basic Program" now shows up under its file name (e.g. BELBASSOP6-1) in P6 LIBRARY, so it is easy to find. (Thanks Emiliohlz22!)
 
 ## 1.7.7
 - Fix: LOAD P6 SYSEX now goes straight to the first loaded program, shows the real folder the files went to (it can be AppData or a OneDrive Documents folder instead of Documents) and has an OPEN FOLDER button. A file that could not be written is no longer counted. (Thanks Emiliohlz22 for the report!)
