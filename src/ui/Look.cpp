@@ -354,13 +354,17 @@ void drawLed(juce::Graphics &g, juce::Point<float> c, float r, float level)   /*
     level = jlimit(0.0f, 1.0f, level);
     auto body = Rectangle<float>(r * 2.6f, r * 1.9f).withCentre(c);
     if (level > 0.02f) {
-        g.setGradientFill(ColourGradient(Colour(0xffff3a1a).withAlpha(0.6f * level), c.x, c.y, Colours::transparentBlack, c.x + r * 3.4f, c.y, true));
+        g.setGradientFill(ColourGradient((rendered ? Colour(0xff10d8ff) : Colour(0xffff3a1a)).withAlpha(0.6f * level), c.x, c.y, Colours::transparentBlack, c.x + r * 3.4f, c.y, true));
         g.fillEllipse(Rectangle<float>(r * 7.0f, r * 6.0f).withCentre(c));
     }
     g.setColour(Colours::black.withAlpha(0.85f));
     g.fillRoundedRectangle(body.expanded(1.0f), 1.5f);
-    g.setGradientFill(ColourGradient(Colour(0xff5a1510).interpolatedWith(Colour(0xffffb070), level), c.x, c.y,
-                                     Colour(0xff3a0c09).interpolatedWith(Colour(0xffff2a10), level), body.getRight(), body.getBottom(), true));
+    if (rendered)                        /* (the OG look: its LEDs cyan, like its digits) */
+        g.setGradientFill(ColourGradient(Colour(0xff0f3c46).interpolatedWith(Colour(0xffd0fcff), level), c.x, c.y,
+                                         Colour(0xff08262d).interpolatedWith(Colour(0xff12c8f0), level), body.getRight(), body.getBottom(), true));
+    else
+        g.setGradientFill(ColourGradient(Colour(0xff5a1510).interpolatedWith(Colour(0xffffb070), level), c.x, c.y,
+                                         Colour(0xff3a0c09).interpolatedWith(Colour(0xffff2a10), level), body.getRight(), body.getBottom(), true));
     g.fillRoundedRectangle(body, 1.2f);
     g.setColour(Colours::white.withAlpha(0.10f + 0.2f * level));
     g.fillRect(body.reduced(body.getWidth() * 0.2f, 0.0f).withHeight(body.getHeight() * 0.3f).translated(0.0f, 0.6f));
@@ -377,7 +381,7 @@ void drawButton(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down,
     }
     using namespace juce;
     if (on) {                            /* its light spills onto the panel */
-        g.setGradientFill(ColourGradient(Colour(0xffff3010).withAlpha(0.45f), r.getCentreX(), r.getCentreY(), Colours::transparentBlack,
+        g.setGradientFill(ColourGradient((rendered ? Colour(0xff10d8ff) : Colour(0xffff3010)).withAlpha(0.45f), r.getCentreX(), r.getCentreY(), Colours::transparentBlack,
                                          r.getRight() + r.getWidth() * 0.35f, r.getCentreY(), true));
         g.fillEllipse(r.expanded(r.getWidth() * 0.45f, r.getHeight() * 1.0f));
     }
@@ -389,6 +393,10 @@ void drawButton(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down,
     if (on) {
         ColourGradient lit(Colour(0xffffb45a), face.getCentreX(), face.getCentreY(), Colour(0xffe2230c), face.getRight(), face.getBottom(), true);
         lit.addColour(0.45, Colour(0xffff6a26));
+        if (rendered) {
+            lit = ColourGradient(Colour(0xffd8fdff), face.getCentreX(), face.getCentreY(), Colour(0xff007ea8), face.getRight(), face.getBottom(), true);
+            lit.addColour(0.45, Colour(0xff18dcff));
+        }
         g.setGradientFill(lit);
     } else
         g.setGradientFill(ColourGradient(Colour(0xff2b2c2f), face.getX(), face.getY(), Colour(0xff111113), face.getX(), face.getBottom(), false));
@@ -481,13 +489,13 @@ void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base,
         auto c = Point<float>(k.getCentreX(), y0 + (backB - y0) * 0.52f);
         float lr = jmin(w * 0.10f, (backB - y0) * 0.30f, 4.0f);
         if (led) {
-            g.setGradientFill(ColourGradient(Colour(0xffff3010).withAlpha(0.55f), c.x, c.y, Colours::transparentBlack, c.x + lr * 4.2f, c.y, true));
+            g.setGradientFill(ColourGradient(Colour(0xff10d8ff).withAlpha(0.55f), c.x, c.y, Colours::transparentBlack, c.x + lr * 4.2f, c.y, true));
             g.fillEllipse(Rectangle<float>(lr * 8.4f, lr * 8.4f).withCentre(c));
         }
         g.setColour(Colours::black.withAlpha(0.65f));
         g.fillEllipse(Rectangle<float>(lr * 2.7f, lr * 2.5f).withCentre(c.translated(0.0f, -0.2f)));
-        g.setGradientFill(ColourGradient(led ? Colour(0xffffd0b0) : Colour(0xffa0261a), c.x - lr * 0.4f, c.y - lr * 0.45f,
-                                         led ? Colour(0xffe82410) : Colour(0xff3c0a06), c.x + lr * 0.9f, c.y + lr, true));
+        g.setGradientFill(ColourGradient(led ? Colour(0xffd8fdff) : Colour(0xff1c6a78), c.x - lr * 0.4f, c.y - lr * 0.45f,
+                                         led ? Colour(0xff10c4ee) : Colour(0xff06242b), c.x + lr * 0.9f, c.y + lr, true));   /* (cyan, like the digits) */
         g.fillEllipse(Rectangle<float>(lr * 2.1f, lr * 2.1f).withCentre(c));
         g.setColour(Colours::white.withAlpha(led ? 0.75f : 0.45f));                    /* (the dome's glints) */
         g.fillEllipse(Rectangle<float>(lr * 0.65f, lr * 0.5f).withCentre(c.translated(-lr * 0.38f, -lr * 0.42f)));
