@@ -45,6 +45,7 @@ public:
     /* the look: OG (the classic panel, rendered) or the LCD; its buttons, shown for the one in use */
     std::vector<juce::Component *> lcdButtons, ogButtons;
     void setLook(bool og);
+    void skinMenu();
     /* the panel's picture made again */
     void redrawPanel()
     {

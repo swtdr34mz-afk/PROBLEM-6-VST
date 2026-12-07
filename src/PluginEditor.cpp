@@ -327,7 +327,7 @@ public:
     {
         using namespace juce;
         auto r = getLocalBounds().toFloat().reduced(1.0f);
-        const String t = lcd::active ? "OG LOOK" : "LCD LOOK";
+        const String t = "SKIN";
         if (lcd::active) {
             lcd::outline(g, r, 1.3f, true, 3.0f);
             lcd::text(g, t, r.reduced(4.0f, 3.0f), 1.15f);
@@ -602,8 +602,8 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
         gb->setBounds(HQ_AT);
         ogButtons.push_back(gb);
     }
-    {                                    /* the look's switch, under PHONE: OG <-> LCD */
-        auto *sw = new LookSwitch([this] { setLook(lcd::active); });
+    {                                    /* SKIN, under PHONE: the list of looks (the LCD's six, the classic last) */
+        auto *sw = new LookSwitch([this] { skinMenu(); });
         controls.add(sw);
         addAndMakeVisible(sw);
         sw->setBounds(1394, 617, 98, 20);
@@ -626,6 +626,35 @@ void Prophet67Panel::makePhone()
         phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
     phone->setBounds(1394, 588, 98, 24);
     addAndMakeVisible(*phone);
+}
+
+/* SKIN: the looks in a list - the LCD in its light and dark colours, the classic panel last */
+void Prophet67Panel::skinMenu()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader("SKIN");
+    for (int d = 0; d < 2; d++)
+        for (int c = 0; c < 3; c++)
+            m.addItem(1 + d * 3 + c, juce::String("LCD ") + (d ? "DARK " : "LIGHT ") + lcd::colourName(d == 1, c), true,
+                      lcd::active && lcd::dark == (d == 1) && lcd::colour == c);
+    m.addSeparator();
+    m.addItem(7, "OG", true, !lcd::active);
+    juce::Component::SafePointer<Prophet67Panel> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withMinimumWidth(180), [self](int r) {
+        if (!self || r <= 0)
+            return;
+        if (r == 7) {
+            self->setLook(true);
+            return;
+        }
+        lcd::dark = r > 3;
+        lcd::colour = (r - 1) % 3;
+        winsize::remember("PROBLEM-6", {{"lcdDark", lcd::dark ? 1.0 : 0.0}, {"lcdColour", (double)lcd::colour}});
+        if (!self->lcdButtons.empty())
+            if (auto *mb = dynamic_cast<LookButton *>(self->lcdButtons[0]))
+                mb->label = lcd::dark ? "DARK" : "LIGHT";
+        self->setLook(false);
+    });
 }
 
 /* the look: OG, the classic panel (rendered knobs and keys, LIGHT, GRAPHICS HQ), or the car stereo's LCD (MODE, COLOR);
