@@ -340,8 +340,8 @@ void testPresets()
             Patch pt = preset(i);
             Out o = render(pt, sr, S(7.0, sr), demo(sr));
             Patch d = dry(pt);
-            Out od = render(d, sr, S(24.0, sr), demo(sr), {512});   /* (the longest release: 12 s to -70 dB) */
-            double tail = rms(od.L, S(23.5, sr));
+            Out od = render(d, sr, S(40.0, sr), demo(sr), {512});   /* (the longest release, the Prophet-6's: 20 s to -60 dB) */
+            double tail = rms(od.L, S(39.5, sr));
             bool ok = finite(o) && peak(o) < 2.0 && od.voicesAtEnd == 0 && tail < 1e-5;
             if (!ok || sr == 44100)
                 check(ok, fmt("%-12.12s %6d", i < NPRESETS ? FACTORY[i].name : VST_PRESETS[i - NPRESETS].name, sr).c_str(),
@@ -537,8 +537,8 @@ void testFuzz()
             ph.push_back({end, Ev::SUS, 0, 0, {}});
             for (int n = 0; n < 128; n++)
                 ph.push_back({end, Ev::OFF, n, 0, {}});
-            Out o = render(pt, sr, S(30.0, sr), ph, {64, 333, 17});
-            double tail = rms(o.L, S(29.0, sr));
+            Out o = render(pt, sr, S(40.0, sr), ph, {64, 333, 17});   /* (room for the longest release) */
+            double tail = rms(o.L, S(39.0, sr));
             bool ok = finite(o) && peak(o) < 2.0 && o.voicesAtEnd == 0 && tail < 1e-5;
             check(ok, fmt("seed %d %6d", seed, sr).c_str(),
                   fmt("peak %.2f  voices left %d  tail %.1f dB", peak(o), o.voicesAtEnd, 20 * std::log10(tail + 1e-12)));
