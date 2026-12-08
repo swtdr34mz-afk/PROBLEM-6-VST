@@ -261,21 +261,7 @@ static float env_seconds(int v) { return 0.001f * fm_exp2f((float)v * (14.2877f 
 /* the envelopes' knobs as the Prophet-6's are: measured on a real one (C0PYC4T, its AMP envelope; the filter's is the
  * same generator). The knob's place (0..100 %) -> seconds: the attack to the top, decay and release to -60 dB (from
  * the -20 dB times, x3, where the quiet end was lost in the noise). Between the points: straight in log time */
-#define ENV_N 8
-static const float ENV_PCT[ENV_N] = {0, 14.29f, 28.57f, 42.86f, 57.14f, 71.43f, 85.71f, 100};
-static const float ENV_ATT[ENV_N] = {0.002f, 0.046f, 0.125f, 0.291f, 0.688f, 1.62f, 3.127f, 5.014f};
-static const float ENV_DEC[ENV_N] = {0.007f, 0.037f, 0.117f, 0.279f, 0.709f, 2.004f, 4.994f, 10.03f};
-static const float ENV_REL[ENV_N] = {0.135f, 0.22f, 0.36f, 0.60f, 1.39f, 4.03f, 9.63f, 20.0f};
-static float env_tab(const float *t, int v)
-{
-    float x = (float)v * (100.0f / 127.0f), f;
-    int i = 0;
-    while (i < ENV_N - 2 && x > ENV_PCT[i + 1])
-        i++;
-    f = (x - ENV_PCT[i]) / (ENV_PCT[i + 1] - ENV_PCT[i]);
-    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
-    return fm_expf(fm_logf(t[i]) + f * (fm_logf(t[i + 1]) - fm_logf(t[i])));
-}
+#include "envtab.h"
 #define ENV_A(v) (env_tab(ENV_ATT, v) * 0.6824f)      /* (to 1 from nought, aiming at 1.3: 1 / ln(1.3 / 0.3)) */
 #define ENV_D(v) (env_tab(ENV_DEC, v) * 0.14476f)     /* (-60 dB: 1 / ln(1000)) */
 #define ENV_R(v) (env_tab(ENV_REL, v) * 0.14476f)
@@ -370,7 +356,13 @@ void eng_patch(const uint8_t *p)
     P.spread = s;
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &V[i];
-        float pan = S_PAN[i] * s * (0.6f + 0.4f * s), th = (pan + 1.0f) * 0.7853982f;
+#ifdef P67_PLUGIN
+        /* (the Prophet-6's voices all sit in the middle: SPREAD only widens a little, up to about a third) */
+        float pan = S_PAN[i] * s * (0.6f + 0.4f * s) * 0.35f;
+#else
+        float pan = S_PAN[i] * s * (0.6f + 0.4f * s);
+#endif
+        float th = (pan + 1.0f) * 0.7853982f;
         /* at the top: each oscillator up to 12 / 15 cents off (and a few more per note and in its drift) (a voice's two beat against each other), the filter up
          * to 0.6 octave, resonance 40 %, the envelopes' times 55 %, the level 3 dB, the waves' width and shape, how
          * hard the filter's input is driven: an old poly whose voices were each calibrated a different year */
@@ -1032,7 +1024,12 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
             /* this chunk's coefficients (where they are to be at its end) ... */
             {
                 float tk = blk_res[c] * v->cres, tg, tG, tig, tG4, tgh, tkh, ta1, tc, inv = 1.0f / (float)CH;
+#ifdef P67_PLUGIN
+                tc = 1.0f + tk * 0.55f;   /* most of the bass the resonance takes, back: a Prophet-6 at full RESONANCE
+                                           * loses 3-4 dB of it (measured), not 7 */
+#else
                 tc = 1.0f + tk * 0.32f;   /* some of the bass the resonance takes, back (not all: a Prophet's) */
+#endif
 #if defined P67_PLUGIN && defined LADDER_OTA
                 /* (the stages' saturation holds a self-oscillating filter a little low, as on an uncalibrated
                  * analogue one: calibrated, as the Prophet-6 is, from where it starts to sing to the top) */

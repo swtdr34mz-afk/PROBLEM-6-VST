@@ -46,8 +46,15 @@ int envAmount(int v)
 /* the low-pass: the Prophet-6's 0..164 about 30 Hz .. 15 kHz, to ours (20 Hz * 1000^(v / 255), engine.c) */
 int lpCutoff(int v)
 {
-    double hz = 30.0 * std::pow(2.0, clamp(v, 0, 164) * (9.0 / 164.0));
-    return clamp(lround_(std::log2(hz / 20.0) * (255.0 / std::log2(1000.0))), 0, 255);
+    /* measured on a Prophet-6 (C0PYC4T, a saw at C2, RESONANCE 0): its place 0..100 % -> ours with the same sound.
+     * Open (as far as can be heard) from about 70 % */
+    static const double PC[] = {0, 6, 13, 19, 25, 31, 38, 44, 50, 56, 63, 69, 75, 100};
+    static const double US[] = {0, 16, 32, 56, 80, 104, 128, 144, 168, 184, 216, 232, 248, 255};
+    double pc = clamp(v, 0, 164) * (100.0 / 164.0);
+    int i = 0;
+    while (i < 12 && pc > PC[i + 1])
+        i++;
+    return clamp(lround_(US[i] + (pc - PC[i]) / (PC[i + 1] - PC[i]) * (US[i + 1] - US[i])), 0, 255);
 }
 /* the high-pass: gentle over most of its travel (about 40 Hz at 0, 240 Hz at 120, 1.1 kHz at 140, 20 kHz at the top);
  * ours 10 Hz .. 6 kHz over 0..127 (engine.c) */

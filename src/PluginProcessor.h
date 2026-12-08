@@ -87,6 +87,7 @@ public:
     static juce::File p6Folder() { return presetFolder().getChildFile("P6 LIBRARY"); }
     const uint8_t *programData(int index) const;   /* DELAY SYNC on: TIME shows notes (for the host's and the editor's text) */
     juce::AudioProcessorValueTreeState apvts;
+    static juce::String valueText(int i, int v);   /* a knob's value as the panel shows it */
     static juce::String paramId(int i) { return "p" + juce::String(i); }
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout(std::atomic<bool> *dlSynced);
 

@@ -5,6 +5,8 @@
 #include "P6Import.h"
 #include "PluginEditor.h"
 #include "Sections.h"
+#include "fastmath.h"
+#include "envtab.h"
 
 /* LOW SPLIT's scales and the rest: KeySplit.h (shared with the MPC plugin) */
 using namespace p67split;
@@ -13,6 +15,28 @@ juce::String noteName(int n) { return juce::String(NOTE[n % 12]) + juce::String(
 } // namespace
 
 /* ------------------------------------------------------------------------------- parameters --- */
+juce::String Prophet67Processor::valueText(int i, int v)
+{
+    auto secs = [](float t) {
+        return t < 1.0f ? juce::String(juce::roundToInt(t * 1000.0f)) + "ms"
+                        : (t < 10.0f ? juce::String(t, 1) : juce::String(juce::roundToInt(t))) + "s";
+    };
+    switch (i) {
+    case P_FA: case P_FD: case P_FR: case P_AA: case P_AD: case P_AR:
+        return secs(eng_env_time(i, v));
+    case P_LFO_RATE: case P_L2_RATE: {
+        float hz = eng_lfo_hz(i, v);
+        return (hz < 100.0f ? juce::String(hz, hz < 1.0f ? 2 : 1) : juce::String(juce::roundToInt(hz))) + "Hz";
+    }
+    default: break;
+    }
+    if (PARAMS[i].kind == PK_KNOB)
+        return juce::String(juce::roundToInt(v * 100.0f / PARAMS[i].max)) + "%";
+    char t[24];
+    param_text(i, v, t);
+    return juce::String(t);
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout Prophet67Processor::createLayout(std::atomic<bool> *dlSynced)
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
@@ -21,7 +45,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Prophet67Processor::createLa
         juce::String sec(sectionOf(i)), name = sec == d.name ? sec : sec + " " + d.name;
         if (i == P_O2_MODE)
             name = "OSC 2 MODE";             /* (MIXER's OSC 2 is the level) */
-        int def = FACTORY[0].p[i];
+        int def = d.kind == PK_BIPOLAR || d.kind == PK_FINE ? 64 : FACTORY[0].p[i];   /* (a double-click: the middle) */
         if (d.kind == PK_CHOICE) {
             juce::StringArray ch;
             for (int k = 0; k <= d.max; k++)
@@ -31,11 +55,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout Prophet67Processor::createLa
             layout.add(std::make_unique<juce::AudioParameterInt>(
                 juce::ParameterID{paramId(i), 1}, name, 0, d.max, def,
                 juce::AudioParameterIntAttributes().withStringFromValueFunction([i, dlSynced](int v, int) {
-                    char t[24];
                     if (PARAMS[i].kind == PK_DTIME && dlSynced->load())
                         return juce::String(DL_SYNC_NAME[v * NDLS / 128]);
-                    param_text(i, v, t);
-                    return juce::String(t);
+                    return valueText(i, v);
                 })));
         }
     }
@@ -101,7 +123,7 @@ void Prophet67Processor::setupRemote()
                             {(int)P_AA, "A Attack"}, {(int)P_AD, "A Decay"}, {(int)P_AS, "A Sustain"}, {(int)P_AR, "A Release"}})
         remote.addParam(id(p), label, "ENVELOPES");
     for (auto [p, label] : {std::pair{(int)P_CH_MIX, "Chorus"}, {(int)P_RV_MIX, "Reverb"}, {(int)P_RV_DECAY, "Rev Decay"}, {(int)P_DL_MIX, "Delay"},
-                            {(int)P_DL_FB, "Feedback"}, {(int)P_LFO_AMT, "LFO Amount"}, {(int)P_LFO_RATE, "LFO Rate"}, {(int)P_VINTAGE, "Vintage"}})
+                            {(int)P_DL_FB, "Feedback"}, {(int)P_LFO_AMT, "LFO Amount"}, {(int)P_LFO_RATE, "LFO Rate"}, {(int)P_VINTAGE, "Slop"}})
         remote.addParam(id(p), label, "FX");
     remote.addParam("arp_on", "Arp", "PERFORM", K::toggle);
     remote.addParam("arp_hold", "Arp Hold", "PERFORM", K::toggle);

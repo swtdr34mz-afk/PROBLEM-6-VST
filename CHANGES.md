@@ -7,6 +7,13 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- VINTAGE is now called SLOP, as on the original.
+- Turning a knob shows its value in the program display for a moment: Hz for cutoff and LFOs, semitones and cents for the oscillators, seconds for the envelopes, % for the rest.
+- The host shows the same values (envelope times as measured, LFO rate in Hz).
+- New BANK button next to TENS, as on the original: click BANK or TENS (it blinks), then a number key picks the bank or the tens and loads.
+- Sound: the voices sit in the middle like on the original (VOICE SPREAD now widens only a little), and RESONANCE keeps more of the bass and low mids (measured on a Prophet-6).
+- Prophet-6 SysEx import: the cutoff now lands where it sounds the same as on the hardware (measured); imported sounds were too dark before.
+- Double-click on OSC 2 FINE (and every other centre knob) returns to the middle again.
 
 ## 1.7.12
 <!-- no-announce -->

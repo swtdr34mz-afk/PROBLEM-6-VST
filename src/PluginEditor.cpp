@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "PluginEditor.h"
+#include <map>
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
@@ -76,26 +77,39 @@ private:
     bool down = false;
 };
 
-/* ---------------------------------------------------------- the program buttons, TENS SELECT --- */
+/* ------------------------------------------------- the program buttons, BANK and TENS (as the Prophet-6) ---
+ * A key alone: the ones, loaded at once (the bank and tens kept). BANK or TENS clicked (the original holds them;
+ * a mouse can't hold one and press another), its light blinks: the next key sets the hundreds (d00) or the tens
+ * (the bank's d0) and loads. Clicked again: off */
 class ProgButton : public juce::Component
 {
 public:
     ProgButton(Prophet67Panel &p, int digit) : panel(p), digit(digit) { setRepaintsOnMouseActivity(true); }
+    int target() const
+    {
+        int cur = panel.tens * 10;
+        return panel.armed == 1 ? digit * 100 : panel.armed == 2 ? cur / 100 * 100 + digit * 10 : cur + digit;
+    }
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat();
         auto lg = r.removeFromBottom(14.0f);
         int prog = panel.tens * 10 + digit;
-        bool on = panel.proc.getCurrentProgram() == prog, there = prog < panel.proc.programCount();
+        bool on = !panel.armed && panel.proc.getCurrentProgram() == prog, there = target() < panel.proc.programCount();
         drawKeycap(g, r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f), on, true, down, isMouseOver() && there);
         drawLegend(g, juce::String(digit), lg, 11.0f);
     }
     void mouseDown(const juce::MouseEvent &) override
     {
-        int prog = panel.tens * 10 + digit;
+        int prog = target();
         down = true;
-        if (prog < panel.proc.programCount())
+        if (panel.armed && prog >= panel.proc.programCount())
+            prog = panel.proc.programCount() - 1;   /* (beyond the last: the last) */
+        panel.armed = 0;
+        if (prog < panel.proc.programCount()) {
+            panel.tens = prog / 10;
             panel.proc.setCurrentProgram(prog);
+        }
         panel.repaint();
     }
     void mouseUp(const juce::MouseEvent &) override
@@ -110,22 +124,22 @@ private:
     bool down = false;
 };
 
-class TensButton : public juce::Component
+class SelectButton : public juce::Component   /* BANK (1) or TENS (2) */
 {
 public:
-    explicit TensButton(Prophet67Panel &p) : panel(p) { setRepaintsOnMouseActivity(true); }
+    SelectButton(Prophet67Panel &p, int kind) : panel(p), kind(kind) { setRepaintsOnMouseActivity(true); }
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat();
-        drawLegend(g, "TENS", r.removeFromTop(14.0f));
-        auto lg = r.removeFromBottom(14.0f);
-        drawKeycap(g, r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f), false, false, down, isMouseOver());
-        drawLegend(g, "SELECT", lg);
+        drawLegend(g, kind == 1 ? "BANK" : "TENS", r.removeFromTop(14.0f));
+        r.removeFromBottom(14.0f);
+        bool lit = panel.armed == kind && (juce::Time::getMillisecondCounter() / 250) % 2 == 0;
+        drawKeycap(g, r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f), lit, true, down, isMouseOver());
     }
     void mouseDown(const juce::MouseEvent &) override
     {
         down = true;
-        panel.tens = (panel.tens + 1) % ((panel.proc.programCount() + 9) / 10);
+        panel.armed = panel.armed == kind ? 0 : kind;
         panel.repaint();
     }
     void mouseUp(const juce::MouseEvent &) override
@@ -136,6 +150,7 @@ public:
 
 private:
     Prophet67Panel &panel;
+    int kind;
     bool down = false;
 };
 
@@ -806,7 +821,7 @@ void Prophet67Panel::build()
 
     const int ENV_W = 306;               /* both envelopes: the same width, their knobs one above the other */
 
-    /* ---- row 1: MASTER VOL, EFFECTS, CLOCK, ARPEGGIATOR, VINTAGE & VOICE SPREAD, DISTORT ---- */
+    /* ---- row 1: MASTER VOL, EFFECTS, CLOCK, ARPEGGIATOR, SLOP & VOICE SPREAD, DISTORT ---- */
     row(22, {
         {nullptr, {Item{60, [&](int x, int y) { add(new Knob(s, "volume", "MASTER VOL", this), {x, y + 22, 60, 80}); }}}},
         {"EFFECTS", {Item{106, [&](int x, int y) { add(new FxSelect(*this), {x, y + 22, 106, 82}); }},
@@ -827,7 +842,7 @@ void Prophet67Panel::build()
         {"ARPEGGIATOR", {B("arp_on", "ON/OFF"), GK("arp_rate", "VALUE"), L("arp_rate", {"1/8", "1/8 T", "1/16", "1/16 T", "1/32"}, 46),
                          GK("arp_oct", "OCTAVES"), L("arp_oct", {"1", "2", "3", "4"}, 26), GK("arp_mode", "MODE"),
                          L("arp_mode", {"Up", "Down", "Up/Down", "Random", "Played"}, 58), GK("arp_gate", "GATE")}},
-        {"VINTAGE & VOICE SPREAD", {wideKnob(P_VINTAGE, "VINTAGE", 64), wideKnob(P_SPREAD, "VOICE SPREAD", 72)}},
+        {"SLOP & VOICE SPREAD", {wideKnob(P_VINTAGE, "SLOP", 64), wideKnob(P_SPREAD, "VOICE SPREAD", 72)}},
         {"DISTORT", {K(P_DIST, "AMOUNT")}},
     });
 
@@ -893,17 +908,20 @@ void Prophet67Panel::build()
     add(new Knob(s, P(P_BEND), "BEND RANGE", this), {268, 538, 64, 80});
     auto *prog = new SegDisplay(3, [this] { return juce::String(proc.getCurrentProgram()).paddedLeft('0', 3); });
     prog->onClick = [this] { presetMenu(); };
-    add(prog, {342, 546, 112, 52});
-    add(new TensButton(*this), {462, 528, 52, 94});
+    add(prog, {342, 546, 108, 52});
+    selButtons[0] = add(new SelectButton(*this, 1), {458, 528, 48, 94});
+    selButtons[1] = add(new SelectButton(*this, 2), {506, 528, 48, 94});
     for (int d = 0; d < 10; d++)
-        progButtons.add(add(new ProgButton(*this, d), {530 + 50 * d, 540, 50, 80}));
-    add(new InitKey(*this), {1034, 540, 50, 80});
+        progButtons.add(add(new ProgButton(*this, d), {556 + 48 * d, 540, 48, 80}));
+    add(new InitKey(*this), {1036, 540, 48, 80});
     auto *name = new SegDisplay(12, [this] {
+        if (auto r = readout(); r.isNotEmpty())
+            return r;
         auto n = proc.getProgramName(proc.getCurrentProgram()).toUpperCase();
         return shownEdited ? n.paddedRight(' ', 12).substring(0, 12) + "." : n;
     }, true);
     name->onClick = [this] { presetMenu(); };
-    add(new WriteKey(*this), {1090, 540, 50, 80});
+    add(new WriteKey(*this), {1088, 540, 48, 80});
     nameDisplay = add(name, {1150, 546, 230, 52});
     add(new StepKey(*this, -1), {1222, 601, 40, 33});
     add(new StepKey(*this, 1), {1268, 601, 40, 33});
@@ -1002,7 +1020,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
             drawPanelFace(g, glass, 0);
             for (auto &sec : sections)
                 paintSection(g, sec);
-            drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 112.0f, 14.0f));
+            drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 108.0f, 14.0f));
             drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
             drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
             /* the glass's inner shadow at its edges */
@@ -1030,7 +1048,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
         paintSection(g, s);
 
     /* the strip's legends */
-    drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 112.0f, 14.0f));
+    drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 108.0f, 14.0f));
     drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
 
     /* the maker's tag, where a badge would be */
@@ -1178,10 +1196,35 @@ void Prophet67Panel::paintOverChildren(juce::Graphics &g)
 }
 
 /* ------------------------------------------------------------------------------- the rest --- */
+juce::String Prophet67Panel::readout() const
+{
+    if (!shown || juce::Time::getMillisecondCounter() - shownAt > READOUT_MS)
+        return {};
+    auto id = shown->getParameterID();
+    int i = id.startsWithChar('p') && id.substring(1).containsOnly("0123456789") ? id.substring(1).getIntValue() : -1;
+    if (i < 0 || i >= NPARAM)
+        return {};
+    int v = (int)std::lround(proc.apvts.getRawParameterValue(id)->load());
+    auto val = (PARAMS[i].kind == PK_CHOICE ? shown->getCurrentValueAsText() : Prophet67Processor::valueText(i, v)).toUpperCase();
+    static const std::map<int, const char *> SHORT = {
+        {P_VINTAGE, "SLOP"}, {P_O1_FREQ, "OSC1"}, {P_O2_FREQ, "OSC2"}, {P_O2_FINE, "OSC2 FINE"},
+        {P_FA, "FLT A"}, {P_FD, "FLT D"}, {P_FS, "FLT S"}, {P_FR, "FLT R"},
+        {P_AA, "AMP A"}, {P_AD, "AMP D"}, {P_AS, "AMP S"}, {P_AR, "AMP R"},
+        {P_LFO_RATE, "LFO1"}, {P_L2_RATE, "LFO2"}, {P_RESO, "RESO"}, {P_SPREAD, "SPREAD"}};
+    auto sh = SHORT.find(i);
+    auto nm = juce::String(sh != SHORT.end() ? sh->second : PARAMS[i].name).toUpperCase();
+    int room = 12 - val.length() - 1;
+    return room < 1 ? val.substring(0, 12) : nm.substring(0, room).trimEnd() + " " + val;
+}
+
 void Prophet67Panel::touched(juce::RangedAudioParameter &p)
 {
-    shown = &p;
-    shownAt = juce::Time::getMillisecondCounter();
+    if (!fromWatch) {                    /* turned on the panel: its value in the name display for a moment */
+        shown = &p;
+        shownAt = juce::Time::getMillisecondCounter();
+        if (nameDisplay)
+            nameDisplay->repaint();
+    }
     for (auto &[c, ef] : fxControls)
         if (auto *kn = dynamic_cast<Knob *>(c); kn && &kn->param == &p) {
             fxShown = &p;
@@ -1194,7 +1237,20 @@ void Prophet67Panel::touched(juce::RangedAudioParameter &p)
 
 void Prophet67Panel::timerCallback()
 {
-    if (int i = watch.poll(proc); i >= 0) if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i])) touched(*rp);
+    if (int i = watch.poll(proc); i >= 0) if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i])) {
+        fromWatch = true;
+        touched(*rp);
+        fromWatch = false;
+    }
+    if (armed)                           /* (BANK or TENS blinking) */
+        for (auto *b : selButtons)
+            if (b)
+                b->repaint();
+    if (shown && juce::Time::getMillisecondCounter() - shownAt > READOUT_MS) {
+        shown = nullptr;
+        if (nameDisplay)
+            nameDisplay->repaint();
+    }
     if (++tick % 3 == 0) {
         bool e = false;
         int prog = proc.getCurrentProgram();
