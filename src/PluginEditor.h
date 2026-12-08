@@ -28,7 +28,9 @@ public:
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections();
     int fx = 0;                          /* the effect EFFECTS shows (SELECT) */
-    int tens = 0;                        /* TENS SELECT */
+    int tens = 0;                        /* the current program / 10 (its bank and tens) */
+    int armed = 0;                       /* 1: BANK, 2: TENS blinking (the next key sets it) */
+    juce::Component *selButtons[2] = {};
     void selectFx(int f);
     void presetMenu();
     void loadP6();                     /* LOAD P6 SYSEX (the program menu) */
