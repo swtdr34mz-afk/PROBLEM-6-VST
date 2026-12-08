@@ -191,9 +191,17 @@ int Prophet67Processor::importP6(const juce::File &syx)
     auto folder = p6Folder();
     folder.createDirectory();
     int n = 0, edit = 0;
+    lastImportedP6 = -1;
     for (auto &pr : progs) {
         int num = pr.number >= 0 ? pr.number : 900 + juce::jmin(99, edit++);   /* an edit buffer: 900.. */
-        auto name = juce::String(pr.name).toUpperCase();
+        auto name = juce::String(pr.name).trim();
+        /* an edit buffer still called "Basic Program" (the Prophet-6's default) or nameless: the file's name says more */
+        if (pr.number < 0 && (name.isEmpty() || name.equalsIgnoreCase("Basic Program"))) {
+            name = syx.getFileNameWithoutExtension().trim();
+            if (edit > 1)
+                name << " " << edit;
+        }
+        name = name.toUpperCase();
         juce::XmlElement xml("PROPHET67PRESET");
         xml.setAttribute("name", name);
         xml.setAttribute("version", 1);
@@ -207,8 +215,10 @@ int Prophet67Processor::importP6(const juce::File &syx)
         for (auto &old : folder.findChildFiles(juce::File::findFiles, false, juce::String(num).paddedLeft('0', 3) + " *.p67"))
             old.deleteFile();
         auto file = folder.getChildFile(juce::String(num).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(name) + ".p67");
-        if (xml.writeTo(file))
-            n++;
+        if (xml.writeTo(file) && file.existsAsFile()) {
+            if (n++ == 0)
+                lastImportedP6 = num;
+        }
     }
     loadUserPresets();
     updateHostDisplay(ChangeDetails().withProgramChanged(true));

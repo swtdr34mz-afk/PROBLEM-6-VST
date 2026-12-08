@@ -108,6 +108,7 @@ public:
             drawSeg14Text(g, r, text(), n);
         else
             drawSegText(g, r, text(), n);
+        drawSegGlass(g, r);
     }
     std::function<void()> onClick;
     void mouseDown(const juce::MouseEvent &) override

@@ -18,6 +18,7 @@
  * for make_skin.py.
  *
  *   p67_skin_render <out folder> [--vst-panel] */
+#include <cstdlib>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "KeySplit.h"
@@ -790,7 +791,8 @@ int main(int argc, char **argv)
     if (argc > 2 && String(argv[2]) == "--vst-panel") {   /* (a look at the VST's own panel, for comparing) */
         Prophet67Panel panel(proc);
         panel.setBounds(0, 0, Prophet67Panel::W, Prophet67Panel::H);
-        writePng(panel.createComponentSnapshot(panel.getLocalBounds(), true, 1.0f), dir.getChildFile("vst_panel.png"));
+        const char *zs = std::getenv("PANEL_SCALE");   /* (PANEL_SCALE=2: the panel at twice its size, for a close look) */
+        writePng(panel.createComponentSnapshot(panel.getLocalBounds(), true, zs ? (float)std::atof(zs) : 1.0f), dir.getChildFile("vst_panel.png"));
         return 0;
     }
 
