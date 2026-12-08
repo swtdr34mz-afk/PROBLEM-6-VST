@@ -258,18 +258,19 @@ static void ev_put(int type, int id, int note, float vel) { ev_put2(type, id, no
 /* ------------------------------------------------------------- the patch --- */
 static float env_seconds(int v) { return 0.001f * fm_exp2f((float)v * (14.2877f / 127.0f)); }   /* 1 ms .. 20 s */
 #ifdef P67_PLUGIN
-/* the envelopes' knobs as a Sequential's are: measured on a Take 5 (the same generation of Sequential envelopes; its
- * AMP envelope, both takes averaged) until a Prophet-6 is measured. The knob's place (0..100 %) -> seconds: the attack
- * to the top, decay and release to -60 dB. Between the points: straight in log time */
-static const float ENV_PCT[13] = {0, 8, 17, 25, 33, 42, 50, 58, 67, 75, 83, 92, 100};
-static const float ENV_ATT[13] = {0.001f, 0.025f, 0.059f, 0.114f, 0.19f, 0.307f, 0.506f, 0.78f, 1.29f, 1.87f, 2.71f, 3.32f, 4.06f};
-static const float ENV_DEC[13] = {0.025f, 0.069f, 0.128f, 0.245f, 0.416f, 0.685f, 1.124f, 1.81f, 3.32f, 5.69f, 10.4f, 15.2f, 23.7f};
-static const float ENV_REL[13] = {0.031f, 0.089f, 0.249f, 0.484f, 0.82f, 1.35f, 2.2f, 3.62f, 6.75f, 11.7f, 21.6f, 31.7f, 48.3f};
+/* the envelopes' knobs as the Prophet-6's are: measured on a real one (C0PYC4T, its AMP envelope; the filter's is the
+ * same generator). The knob's place (0..100 %) -> seconds: the attack to the top, decay and release to -60 dB (from
+ * the -20 dB times, x3, where the quiet end was lost in the noise). Between the points: straight in log time */
+#define ENV_N 8
+static const float ENV_PCT[ENV_N] = {0, 14.29f, 28.57f, 42.86f, 57.14f, 71.43f, 85.71f, 100};
+static const float ENV_ATT[ENV_N] = {0.002f, 0.046f, 0.125f, 0.291f, 0.688f, 1.62f, 3.127f, 5.014f};
+static const float ENV_DEC[ENV_N] = {0.007f, 0.037f, 0.117f, 0.279f, 0.709f, 2.004f, 4.994f, 10.03f};
+static const float ENV_REL[ENV_N] = {0.135f, 0.22f, 0.36f, 0.60f, 1.39f, 4.03f, 9.63f, 20.0f};
 static float env_tab(const float *t, int v)
 {
     float x = (float)v * (100.0f / 127.0f), f;
     int i = 0;
-    while (i < 11 && x > ENV_PCT[i + 1])
+    while (i < ENV_N - 2 && x > ENV_PCT[i + 1])
         i++;
     f = (x - ENV_PCT[i]) / (ENV_PCT[i + 1] - ENV_PCT[i]);
     f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;

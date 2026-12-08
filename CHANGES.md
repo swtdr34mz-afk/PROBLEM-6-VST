@@ -7,7 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- Filter and amp envelopes: the knobs now behave like a Sequential's - attack, decay and release follow curves measured on real hardware (decay up to about 24 s, release up to about 48 s, a much more even spread across the knob).
+- Filter and amp envelopes: the knobs now behave like the real Prophet-6 - attack, decay and release follow curves measured on the hardware (thanks Emiliohlz22 for the recordings!).
 - LFO noise (RANDOM with FREQUENCY at the top) is now a real white-noise hiss on the cutoff and the pitch instead of a low gurgle.
 
 ## 1.7.9
