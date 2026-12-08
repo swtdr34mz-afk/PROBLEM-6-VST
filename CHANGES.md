@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.7.13
 - VINTAGE is now called SLOP, as on the original.
 - Turning a knob shows its value in the program display for a moment: Hz for cutoff and LFOs, semitones and cents for the oscillators, seconds for the envelopes, % for the rest.
 - The host shows the same values (envelope times as measured, LFO rate in Hz).
