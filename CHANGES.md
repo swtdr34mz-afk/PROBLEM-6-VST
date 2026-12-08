@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Filter and amp envelopes: the knobs now behave like the real Prophet-6 - attack, decay and release follow curves measured on the hardware (thanks Emiliohlz22 for the recordings!).
+- LFO noise (RANDOM with FREQUENCY at the top) is now a real white-noise hiss on the cutoff and the pitch instead of a low gurgle.
 
 ## 1.7.10
 - Fix: in the OG skin the effects with more than three controls (reverb, space, delay) now show all of their knobs.

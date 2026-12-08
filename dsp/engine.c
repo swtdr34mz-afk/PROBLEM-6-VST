@@ -257,6 +257,33 @@ static void ev_put(int type, int id, int note, float vel) { ev_put2(type, id, no
 
 /* ------------------------------------------------------------- the patch --- */
 static float env_seconds(int v) { return 0.001f * fm_exp2f((float)v * (14.2877f / 127.0f)); }   /* 1 ms .. 20 s */
+#ifdef P67_PLUGIN
+/* the envelopes' knobs as the Prophet-6's are: measured on a real one (C0PYC4T, its AMP envelope; the filter's is the
+ * same generator). The knob's place (0..100 %) -> seconds: the attack to the top, decay and release to -60 dB (from
+ * the -20 dB times, x3, where the quiet end was lost in the noise). Between the points: straight in log time */
+#define ENV_N 8
+static const float ENV_PCT[ENV_N] = {0, 14.29f, 28.57f, 42.86f, 57.14f, 71.43f, 85.71f, 100};
+static const float ENV_ATT[ENV_N] = {0.002f, 0.046f, 0.125f, 0.291f, 0.688f, 1.62f, 3.127f, 5.014f};
+static const float ENV_DEC[ENV_N] = {0.007f, 0.037f, 0.117f, 0.279f, 0.709f, 2.004f, 4.994f, 10.03f};
+static const float ENV_REL[ENV_N] = {0.135f, 0.22f, 0.36f, 0.60f, 1.39f, 4.03f, 9.63f, 20.0f};
+static float env_tab(const float *t, int v)
+{
+    float x = (float)v * (100.0f / 127.0f), f;
+    int i = 0;
+    while (i < ENV_N - 2 && x > ENV_PCT[i + 1])
+        i++;
+    f = (x - ENV_PCT[i]) / (ENV_PCT[i + 1] - ENV_PCT[i]);
+    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    return fm_expf(fm_logf(t[i]) + f * (fm_logf(t[i + 1]) - fm_logf(t[i])));
+}
+#define ENV_A(v) (env_tab(ENV_ATT, v) * 0.6824f)      /* (to 1 from nought, aiming at 1.3: 1 / ln(1.3 / 0.3)) */
+#define ENV_D(v) (env_tab(ENV_DEC, v) * 0.14476f)     /* (-60 dB: 1 / ln(1000)) */
+#define ENV_R(v) (env_tab(ENV_REL, v) * 0.14476f)
+#else
+#define ENV_A(v) (env_seconds(v) * 0.6824f)
+#define ENV_D(v) (env_seconds(v) * 0.2171f)
+#define ENV_R(v) (env_seconds(v) * 0.2171f)
+#endif
 static float cutoff_oct(float v) { return 4.321928f + v * (9.965784f / 255.0f); }   /* log2: 20 Hz .. 20 kHz, 0..255 */
 static float sq_sign(float x) { return x * fm_fabsf(x); }
 
@@ -360,12 +387,12 @@ void eng_patch(const uint8_t *p)
         CV->cdrive = 1.4f * (1.0f + 0.45f * a * V_DEC[i]);
         /* the envelopes: an RC's curve. Attack aims past the top (1.3) and stops at 1; decay and release fall to
          * where they go; the times are where a decay is down 40 dB */
-        v->ka_f = k_of(env_seconds(p[P_FA]) * tf * 0.6824f);
-        v->kd_f = k_of(env_seconds(p[P_FD]) * td * 0.2171f);
-        v->kr_f = k_of(env_seconds(p[P_FR]) * tr * 0.2171f);
-        v->ka_a = k_of(env_seconds(p[P_AA]) * tf * 0.6824f);
-        v->kd_a = k_of(env_seconds(p[P_AD]) * td * 0.2171f);
-        v->kr_a = k_of(env_seconds(p[P_AR]) * tr * 0.2171f);
+        v->ka_f = k_of(ENV_A(p[P_FA]) * tf);
+        v->kd_f = k_of(ENV_D(p[P_FD]) * td);
+        v->kr_f = k_of(ENV_R(p[P_FR]) * tr);
+        v->ka_a = k_of(ENV_A(p[P_AA]) * tf);
+        v->kd_a = k_of(ENV_D(p[P_AD]) * td);
+        v->kr_a = k_of(ENV_R(p[P_AR]) * tr);
         CV->gl = fm_cosf(th);
         CV->gr = fm_sinf(th);
         CV->far = pan < 0.0f ? 1u : 0u;   /* the side away from it hears it a little later */
@@ -1420,7 +1447,13 @@ static void lfo_block(uint32_t n)
         if (!lfo_fast[k])                /* (just turned fast: the CV starts where the LFO is) */
             lfo_cv[k][0] = lfo_cv[k][1] = lfo_now[k];
         lfo_fast[k] = 1;
+        /* (the noise: white, as the Prophet-6's: the CV's poles opened up to 9 kHz, so it is a hiss on the cutoff
+         * and the pitch, not a gurgle) */
+#ifdef P67_PLUGIN
+        a = 1.0f - fm_expf(-6.2831853f * (P.lfo_noise && k == 0 ? fm_minf(9000.0f, 0.2f * SR) : 1600.0f) / SR);
+#else
         a = 1.0f - fm_expf(-6.2831853f * 1600.0f / SR);
+#endif
         b = 1.0f - a;
         /* white noise through the CV's two poles keeps a fraction of its power, a^4 (1 + b^2) / (1 - b^2)^3: made
          * up, so the noise moves the cutoff as far as a full-scale S+H would (rms 0.58), at any sample rate */
