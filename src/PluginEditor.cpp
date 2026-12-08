@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "PluginEditor.h"
+#include <map>
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
@@ -806,7 +807,7 @@ void Prophet67Panel::build()
 
     const int ENV_W = 306;               /* both envelopes: the same width, their knobs one above the other */
 
-    /* ---- row 1: MASTER VOL, EFFECTS, CLOCK, ARPEGGIATOR, VINTAGE & VOICE SPREAD, DISTORT ---- */
+    /* ---- row 1: MASTER VOL, EFFECTS, CLOCK, ARPEGGIATOR, SLOP & VOICE SPREAD, DISTORT ---- */
     row(22, {
         {nullptr, {Item{60, [&](int x, int y) { add(new Knob(s, "volume", "MASTER VOL", this), {x, y + 22, 60, 80}); }}}},
         {"EFFECTS", {Item{106, [&](int x, int y) { add(new FxSelect(*this), {x, y + 22, 106, 82}); }},
@@ -827,7 +828,7 @@ void Prophet67Panel::build()
         {"ARPEGGIATOR", {B("arp_on", "ON/OFF"), GK("arp_rate", "VALUE"), L("arp_rate", {"1/8", "1/8 T", "1/16", "1/16 T", "1/32"}, 46),
                          GK("arp_oct", "OCTAVES"), L("arp_oct", {"1", "2", "3", "4"}, 26), GK("arp_mode", "MODE"),
                          L("arp_mode", {"Up", "Down", "Up/Down", "Random", "Played"}, 58), GK("arp_gate", "GATE")}},
-        {"VINTAGE & VOICE SPREAD", {wideKnob(P_VINTAGE, "VINTAGE", 64), wideKnob(P_SPREAD, "VOICE SPREAD", 72)}},
+        {"SLOP & VOICE SPREAD", {wideKnob(P_VINTAGE, "SLOP", 64), wideKnob(P_SPREAD, "VOICE SPREAD", 72)}},
         {"DISTORT", {K(P_DIST, "AMOUNT")}},
     });
 
@@ -899,6 +900,8 @@ void Prophet67Panel::build()
         progButtons.add(add(new ProgButton(*this, d), {530 + 50 * d, 540, 50, 80}));
     add(new InitKey(*this), {1034, 540, 50, 80});
     auto *name = new SegDisplay(12, [this] {
+        if (auto r = readout(); r.isNotEmpty())
+            return r;
         auto n = proc.getProgramName(proc.getCurrentProgram()).toUpperCase();
         return shownEdited ? n.paddedRight(' ', 12).substring(0, 12) + "." : n;
     }, true);
@@ -1178,10 +1181,35 @@ void Prophet67Panel::paintOverChildren(juce::Graphics &g)
 }
 
 /* ------------------------------------------------------------------------------- the rest --- */
+juce::String Prophet67Panel::readout() const
+{
+    if (!shown || juce::Time::getMillisecondCounter() - shownAt > READOUT_MS)
+        return {};
+    auto id = shown->getParameterID();
+    int i = id.startsWithChar('p') && id.substring(1).containsOnly("0123456789") ? id.substring(1).getIntValue() : -1;
+    if (i < 0 || i >= NPARAM)
+        return {};
+    int v = (int)std::lround(proc.apvts.getRawParameterValue(id)->load());
+    auto val = (PARAMS[i].kind == PK_CHOICE ? shown->getCurrentValueAsText() : Prophet67Processor::valueText(i, v)).toUpperCase();
+    static const std::map<int, const char *> SHORT = {
+        {P_VINTAGE, "SLOP"}, {P_O1_FREQ, "OSC1"}, {P_O2_FREQ, "OSC2"}, {P_O2_FINE, "OSC2 FINE"},
+        {P_FA, "FLT A"}, {P_FD, "FLT D"}, {P_FS, "FLT S"}, {P_FR, "FLT R"},
+        {P_AA, "AMP A"}, {P_AD, "AMP D"}, {P_AS, "AMP S"}, {P_AR, "AMP R"},
+        {P_LFO_RATE, "LFO1"}, {P_L2_RATE, "LFO2"}, {P_RESO, "RESO"}, {P_SPREAD, "SPREAD"}};
+    auto sh = SHORT.find(i);
+    auto nm = juce::String(sh != SHORT.end() ? sh->second : PARAMS[i].name).toUpperCase();
+    int room = 12 - val.length() - 1;
+    return room < 1 ? val.substring(0, 12) : nm.substring(0, room).trimEnd() + " " + val;
+}
+
 void Prophet67Panel::touched(juce::RangedAudioParameter &p)
 {
-    shown = &p;
-    shownAt = juce::Time::getMillisecondCounter();
+    if (!fromWatch) {                    /* turned on the panel: its value in the name display for a moment */
+        shown = &p;
+        shownAt = juce::Time::getMillisecondCounter();
+        if (nameDisplay)
+            nameDisplay->repaint();
+    }
     for (auto &[c, ef] : fxControls)
         if (auto *kn = dynamic_cast<Knob *>(c); kn && &kn->param == &p) {
             fxShown = &p;
@@ -1194,7 +1222,16 @@ void Prophet67Panel::touched(juce::RangedAudioParameter &p)
 
 void Prophet67Panel::timerCallback()
 {
-    if (int i = watch.poll(proc); i >= 0) if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i])) touched(*rp);
+    if (int i = watch.poll(proc); i >= 0) if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i])) {
+        fromWatch = true;
+        touched(*rp);
+        fromWatch = false;
+    }
+    if (shown && juce::Time::getMillisecondCounter() - shownAt > READOUT_MS) {
+        shown = nullptr;
+        if (nameDisplay)
+            nameDisplay->repaint();
+    }
     if (++tick % 3 == 0) {
         bool e = false;
         int prog = proc.getCurrentProgram();

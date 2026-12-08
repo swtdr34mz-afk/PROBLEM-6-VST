@@ -261,21 +261,7 @@ static float env_seconds(int v) { return 0.001f * fm_exp2f((float)v * (14.2877f 
 /* the envelopes' knobs as the Prophet-6's are: measured on a real one (C0PYC4T, its AMP envelope; the filter's is the
  * same generator). The knob's place (0..100 %) -> seconds: the attack to the top, decay and release to -60 dB (from
  * the -20 dB times, x3, where the quiet end was lost in the noise). Between the points: straight in log time */
-#define ENV_N 8
-static const float ENV_PCT[ENV_N] = {0, 14.29f, 28.57f, 42.86f, 57.14f, 71.43f, 85.71f, 100};
-static const float ENV_ATT[ENV_N] = {0.002f, 0.046f, 0.125f, 0.291f, 0.688f, 1.62f, 3.127f, 5.014f};
-static const float ENV_DEC[ENV_N] = {0.007f, 0.037f, 0.117f, 0.279f, 0.709f, 2.004f, 4.994f, 10.03f};
-static const float ENV_REL[ENV_N] = {0.135f, 0.22f, 0.36f, 0.60f, 1.39f, 4.03f, 9.63f, 20.0f};
-static float env_tab(const float *t, int v)
-{
-    float x = (float)v * (100.0f / 127.0f), f;
-    int i = 0;
-    while (i < ENV_N - 2 && x > ENV_PCT[i + 1])
-        i++;
-    f = (x - ENV_PCT[i]) / (ENV_PCT[i + 1] - ENV_PCT[i]);
-    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
-    return fm_expf(fm_logf(t[i]) + f * (fm_logf(t[i + 1]) - fm_logf(t[i])));
-}
+#include "envtab.h"
 #define ENV_A(v) (env_tab(ENV_ATT, v) * 0.6824f)      /* (to 1 from nought, aiming at 1.3: 1 / ln(1.3 / 0.3)) */
 #define ENV_D(v) (env_tab(ENV_DEC, v) * 0.14476f)     /* (-60 dB: 1 / ln(1000)) */
 #define ENV_R(v) (env_tab(ENV_REL, v) * 0.14476f)

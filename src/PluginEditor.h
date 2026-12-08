@@ -75,6 +75,9 @@ private:
 
     juce::RangedAudioParameter *shown = nullptr, *fxShown = nullptr;
     juce::uint32 shownAt = 0;
+    bool fromWatch = false;                     /* touched() by a host/MIDI change: no readout */
+    static constexpr juce::uint32 READOUT_MS = 1200;
+    juce::String readout() const;               /* the knob just turned, "CUTOFF 1.2K" (empty: the name) */
     int shownProgram = -1;
     bool shownEdited = false;
     int tick = 0;

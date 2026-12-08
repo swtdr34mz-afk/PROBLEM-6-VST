@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- VINTAGE is now called SLOP, as on the original.
+- Turning a knob shows its value in the program display for a moment: Hz for cutoff and LFOs, semitones and cents for the oscillators, seconds for the envelopes, % for the rest.
+- The host shows the same values (envelope times as measured, LFO rate in Hz).
 
 ## 1.7.11
 - Filter and amp envelopes: the knobs now behave like the real Prophet-6 - attack, decay and release follow curves measured on the hardware (thanks Emiliohlz22 for the recordings!).
