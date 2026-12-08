@@ -356,7 +356,13 @@ void eng_patch(const uint8_t *p)
     P.spread = s;
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &V[i];
-        float pan = S_PAN[i] * s * (0.6f + 0.4f * s), th = (pan + 1.0f) * 0.7853982f;
+#ifdef P67_PLUGIN
+        /* (the Prophet-6's voices all sit in the middle: SPREAD only widens a little, up to about a third) */
+        float pan = S_PAN[i] * s * (0.6f + 0.4f * s) * 0.35f;
+#else
+        float pan = S_PAN[i] * s * (0.6f + 0.4f * s);
+#endif
+        float th = (pan + 1.0f) * 0.7853982f;
         /* at the top: each oscillator up to 12 / 15 cents off (and a few more per note and in its drift) (a voice's two beat against each other), the filter up
          * to 0.6 octave, resonance 40 %, the envelopes' times 55 %, the level 3 dB, the waves' width and shape, how
          * hard the filter's input is driven: an old poly whose voices were each calibrated a different year */
@@ -1018,7 +1024,12 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
             /* this chunk's coefficients (where they are to be at its end) ... */
             {
                 float tk = blk_res[c] * v->cres, tg, tG, tig, tG4, tgh, tkh, ta1, tc, inv = 1.0f / (float)CH;
+#ifdef P67_PLUGIN
+                tc = 1.0f + tk * 0.55f;   /* most of the bass the resonance takes, back: a Prophet-6 at full RESONANCE
+                                           * loses 3-4 dB of it (measured), not 7 */
+#else
                 tc = 1.0f + tk * 0.32f;   /* some of the bass the resonance takes, back (not all: a Prophet's) */
+#endif
 #if defined P67_PLUGIN && defined LADDER_OTA
                 /* (the stages' saturation holds a self-oscillating filter a little low, as on an uncalibrated
                  * analogue one: calibrated, as the Prophet-6 is, from where it starts to sing to the top) */

@@ -45,7 +45,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Prophet67Processor::createLa
         juce::String sec(sectionOf(i)), name = sec == d.name ? sec : sec + " " + d.name;
         if (i == P_O2_MODE)
             name = "OSC 2 MODE";             /* (MIXER's OSC 2 is the level) */
-        int def = FACTORY[0].p[i];
+        int def = d.kind == PK_BIPOLAR || d.kind == PK_FINE ? 64 : FACTORY[0].p[i];   /* (a double-click: the middle) */
         if (d.kind == PK_CHOICE) {
             juce::StringArray ch;
             for (int k = 0; k <= d.max; k++)

@@ -11,6 +11,9 @@ Discord post follow.
 - Turning a knob shows its value in the program display for a moment: Hz for cutoff and LFOs, semitones and cents for the oscillators, seconds for the envelopes, % for the rest.
 - The host shows the same values (envelope times as measured, LFO rate in Hz).
 - New BANK button next to TENS, as on the original: click BANK or TENS (it blinks), then a number key picks the bank or the tens and loads.
+- Sound: the voices sit in the middle like on the original (VOICE SPREAD now widens only a little), and RESONANCE keeps more of the bass and low mids (measured on a Prophet-6).
+- Prophet-6 SysEx import: the cutoff now lands where it sounds the same as on the hardware (measured); imported sounds were too dark before.
+- Double-click on OSC 2 FINE (and every other centre knob) returns to the middle again.
 
 ## 1.7.11
 - Filter and amp envelopes: the knobs now behave like the real Prophet-6 - attack, decay and release follow curves measured on the hardware (thanks Emiliohlz22 for the recordings!).
