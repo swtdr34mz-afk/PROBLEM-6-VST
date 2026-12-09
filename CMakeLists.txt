@@ -105,8 +105,7 @@ target_link_libraries(Prophet67
 # CLAP (Bitwig, Reaper, FL Studio, Studio One …) from the free-audio JUCE extension: the same plugin, one more format
 FetchContent_Declare(clap_juce_extensions
     GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
-    GIT_TAG 0.26.0
-    GIT_SHALLOW TRUE)
+    GIT_TAG 1a1f724153f7fe9960804b045d8d708f3eb29ac3)   # (main, 9.12.2026: the tags are older than JUCE 8)
 FetchContent_MakeAvailable(clap_juce_extensions)
 clap_juce_extensions_plugin(TARGET Prophet67
     CLAP_ID "com.swtdr34mz.problem6"
