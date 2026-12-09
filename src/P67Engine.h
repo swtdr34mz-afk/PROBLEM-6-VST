@@ -31,6 +31,7 @@ public:
     void cutoffCC(int v);
     void cutoffMod(float oct);
     void hpExtra(int vel, int keytrk, int fenvVel);
+    void vcm(float amount);                  /* VCM 0..1: each voice its own fixed character (0: all alike) */
     void quality(bool high);                 /* the low-pass at 2x (true, the default) or at the rate (less CPU) */
     void allOff();
     void panic();

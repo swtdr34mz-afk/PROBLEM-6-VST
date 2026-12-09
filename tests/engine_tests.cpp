@@ -806,6 +806,31 @@ static void testHardware()
     check(worst <= 4, "hw: factory programs come back near", std::to_string(worst));
 }
 
+/* VCM: off = the sound as before; on = the voices differ, and the same voice sounds the same again; the cards stay
+ * through a patch change */
+static void testVcm()
+{
+    std::printf("\nVCM\n");
+    auto grab = [](float amt, bool repatch) {
+        P67Engine e;
+        e.prepare(48000.0);
+        e.patch(preset(0).p);
+        e.vcm(amt);
+        if (repatch) e.patch(preset(0).p);
+        e.noteOn(1, 60, 0.8f, 1.0f);
+        e.noteOn(2, 64, 0.8f, 1.0f);
+        e.noteOn(3, 67, 0.8f, 1.0f);
+        std::vector<float> L(24000), R(24000);
+        e.render(L.data(), R.data(), 24000);
+        return L;
+    };
+    auto a = grab(0.0f, false), b = grab(1.0f, false), c = grab(1.0f, true);
+    double d1 = 0, d2 = 0;
+    for (size_t i = 0; i < a.size(); i++) { d1 += std::fabs(a[i] - b[i]); d2 += std::fabs(b[i] - c[i]); }
+    check(d1 > 0.5, "VCM on changes the voices", fmt("%.3f", d1));
+    check(d2 == 0.0, "VCM: the same cards again, also after a patch change", fmt("%.6f", d2));
+}
+
 static void testMpe()
 {
     std::printf("MPE\n");
@@ -901,6 +926,7 @@ int main(int argc, char **argv)
     testFilter();
     testP6Import();
     testMpe();
+    testVcm();
     testHardware();
     bench();
     std::printf("\n%d checks, %d failed\n", checks, failures);

@@ -661,9 +661,20 @@ void Prophet67Panel::skinMenu()
     m.addSeparator();
     m.addItem(900000, "MPE", true, proc.mpeOn.load());
     juce::Component::SafePointer<Prophet67Panel> self(this);
+    {   /* VCM: each voice its own small, fixed character, as on an instrument built from voice cards */
+        juce::PopupMenu vm;
+        const float vcur = proc.apvts.getRawParameterValue("vcm")->load();
+        for (int k = 0; k <= 4; k++)
+            vm.addItem(900100 + k, k == 0 ? juce::String("OFF") : juce::String(k * 25) + " %", true, std::abs(vcur - (float)(k * 25)) < 12.5f);
+        m.addSubMenu("VCM (each voice its own character)", vm);
+    }
     m.showMenuAsync(juce::PopupMenu::Options().withMinimumWidth(180), [self](int r) {
         if (!self || r <= 0)
             return;
+        if (r >= 900100 && r <= 900104) {
+            if (auto *vp = self->proc.apvts.getParameter("vcm")) vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25)));
+            return;
+        }
         if (r == 900000) {
             self->proc.mpeOn = !self->proc.mpeOn.load();
             return;
