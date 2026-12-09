@@ -64,12 +64,14 @@ juce_add_binary_data(P67Fonts SOURCES
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    swtd-hw/synths/sequential-prophet-6.json)
 
 target_sources(Prophet67 PRIVATE
     src/P67Engine.cpp
     src/P6Import.cpp
     swtd-remote/SwtdRemote.cpp
+    swtd-hw/SwtdHw.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Look.cpp
@@ -79,7 +81,7 @@ target_sources(Prophet67 PRIVATE
     dsp/presets.c
     src/vst_presets.c)
 
-target_include_directories(Prophet67 PRIVATE shim dsp src swtd-remote)
+target_include_directories(Prophet67 PRIVATE shim dsp src swtd-remote swtd-hw)
 
 target_compile_definitions(Prophet67 PUBLIC
     P67_PLUGIN=1
@@ -103,10 +105,10 @@ target_link_libraries(Prophet67
 option(P67_SNAPSHOT "build Problem6Shot, the editor's picture" OFF)
 if(P67_SNAPSHOT)
     juce_add_console_app(Problem6Shot PRODUCT_NAME "Problem6Shot")
-    target_sources(Problem6Shot PRIVATE tools/snapshot.cpp src/P67Engine.cpp src/P6Import.cpp swtd-remote/SwtdRemote.cpp
+    target_sources(Problem6Shot PRIVATE tools/snapshot.cpp src/P67Engine.cpp src/P6Import.cpp swtd-remote/SwtdRemote.cpp swtd-hw/SwtdHw.cpp
         src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp src/ui/Controls.cpp src/ui/Render.cpp dsp/params.c dsp/presets.c
         src/vst_presets.c)
-    target_include_directories(Problem6Shot PRIVATE shim dsp src swtd-remote)
+    target_include_directories(Problem6Shot PRIVATE shim dsp src swtd-remote swtd-hw)
     target_compile_definitions(Problem6Shot PRIVATE P67_PLUGIN=1 PLAT_HOST=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0)
     target_link_libraries(Problem6Shot PRIVATE P67Fonts juce::juce_audio_utils juce::juce_recommended_config_flags)

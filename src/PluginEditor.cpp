@@ -569,6 +569,10 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     build();
     /* PHONE: the phone remote's QR code, under the swtdr34mz badge */
     makePhone();
+    /* HW LINK: its window over the editor, opened from the program menu (the button itself is not shown) */
+    hwLink = proc.hw.makeButton("HW LINK");
+    addChildComponent(*hwLink);
+    hwLink->setBounds(1394, 588, 98, 24);
     /* PROBLEM 6's own: LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower
      * computers) */
     {                                    /* the LCD's: MODE (LIGHT / DARK) and COLOR (three each), kept for every instance */
@@ -1332,6 +1336,7 @@ void Prophet67Panel::presetMenu()
     }
     m.addSeparator();
     m.addItem(LOAD_P6, "LOAD P6 SYSEX...");
+    m.addItem(HW_LINK, "HW LINK: YOUR PROPHET-6...");
     juce::Component::SafePointer<Prophet67Panel> self(this);
     auto area = nameDisplay ? nameDisplay->getScreenBounds() : getScreenBounds();
     m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(area).withMinimumWidth(240), [self](int r) {
@@ -1339,6 +1344,8 @@ void Prophet67Panel::presetMenu()
             return;
         if (r == LOAD_P6)
             self->loadP6();
+        else if (r == HW_LINK && self->hwLink)
+            self->proc.hw.showPanel(*self->hwLink);
         else if (r > 0) {
             self->proc.setCurrentProgram(r - 1);
             self->repaint();

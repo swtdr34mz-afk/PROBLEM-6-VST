@@ -24,6 +24,7 @@ public:
 
     Prophet67Processor &proc;
     std::unique_ptr<juce::Component> phone;
+    std::unique_ptr<juce::Component> hwLink;   /* HW LINK (swtd-hw): opened from the program menu, beside LOAD P6 SYSEX */
     void makePhone();
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections();
@@ -35,7 +36,7 @@ public:
     void presetMenu();
     void loadP6();                     /* LOAD P6 SYSEX (the program menu) */
     std::unique_ptr<juce::FileChooser> chooser;
-    static constexpr int LOAD_P6 = 100000;
+    static constexpr int LOAD_P6 = 100000, HW_LINK = 100001;
     
     juce::String fxValueText() const;
 
