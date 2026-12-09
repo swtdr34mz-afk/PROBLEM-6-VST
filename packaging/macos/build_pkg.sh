@@ -87,6 +87,11 @@ for b in "$src"/*.component; do
         "$(basename "$b"), for Logic Pro, GarageBand, MainStage and other AU hosts."
     n=$((n + 1))
 done
+for b in "$src"/*.clap; do
+    component clap "$b" /Library/Audio/Plug-Ins/CLAP "CLAP plugin" \
+        "$(basename "$b"), for Bitwig, Reaper, FL Studio, Studio One and other CLAP hosts."
+    n=$((n + 1))
+done
 for b in "$src"/*.app; do
     component app "$b" /Applications "App" "$(basename "$b"), runs on its own, without a DAW."
     n=$((n + 1))
@@ -143,5 +148,5 @@ sign=()
 [ -n "${INSTALLER_IDENTITY:-}" ] && sign=(--sign "$INSTALLER_IDENTITY")
 productbuild --distribution "$work/distribution.xml" --package-path "$work/pkgs" \
     --resources "$work/resources" --version "$version" ${sign[@]+"${sign[@]}"} "$out"
-pkgutil --payload-files "$out" | grep -E '\.(vst3|component|app)$' || true
+pkgutil --payload-files "$out" | grep -E '\.(vst3|component|clap|app)$' || true
 echo "$out ($product $version)"

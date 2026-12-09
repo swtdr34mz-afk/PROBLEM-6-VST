@@ -200,6 +200,7 @@ jobs:
           $o = "PROBLEM6-Windows"
           New-Item -ItemType Directory -Force $o | Out-Null
           Copy-Item -Recurse "$a/VST3/PROBLEM 6.vst3" $o/
+          Copy-Item -Recurse "$a/CLAP/PROBLEM 6.clap" $o/
           Copy-Item README.md $o/
           Compress-Archive -Path $o -DestinationPath PROBLEM6-Windows.zip
 
@@ -221,12 +222,12 @@ jobs:
           a="build/Prophet67_artefacts/Release"
           o=PROBLEM6-macOS
           mkdir -p $o
-          cp -R "$a/VST3/PROBLEM 6.vst3" "$a/AU/PROBLEM 6.component" "$a/Standalone/PROBLEM 6.app" $o/
-          for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
+          cp -R "$a/VST3/PROBLEM 6.vst3" "$a/AU/PROBLEM 6.component" "$a/CLAP/PROBLEM 6.clap" "$a/Standalone/PROBLEM 6.app" $o/
+          for b in $o/*.vst3 $o/*.component $o/*.clap $o/*.app; do codesign --force --deep -s - "$b"; done
           lipo -info "$o/PROBLEM 6.vst3/Contents/MacOS/PROBLEM 6"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
-          # the installer: VST3, AU and app in their folders, no xattr step (packaging/macos/build_pkg.sh)
+          # the installer: VST3, AU, CLAP and app in their folders, no xattr step (packaging/macos/build_pkg.sh)
           packaging/macos/build_pkg.sh "$o" "$o.pkg"
 
       - name: pluginval (Linux)
@@ -251,7 +252,7 @@ jobs:
           a="build/Prophet67_artefacts/Release"
           o=PROBLEM6-Linux
           mkdir -p $o
-          cp -R "$a/VST3/PROBLEM 6.vst3" "$a/LV2/PROBLEM 6.lv2" "$a/Standalone/PROBLEM 6" $o/
+          cp -R "$a/VST3/PROBLEM 6.vst3" "$a/LV2/PROBLEM 6.lv2" "$a/CLAP/PROBLEM 6.clap" "$a/Standalone/PROBLEM 6" $o/
           cp README.md $o/
           tar czf $o.tar.gz $o
 

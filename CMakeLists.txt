@@ -21,6 +21,7 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+include(FetchContent)
 set(P67_JUCE_DIR "" CACHE PATH "a JUCE checkout (empty: from GitHub)")
 if(P67_JUCE_DIR)
     add_subdirectory(${P67_JUCE_DIR} juce)
@@ -100,6 +101,15 @@ target_link_libraries(Prophet67
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# CLAP (Bitwig, Reaper, FL Studio, Studio One …) from the free-audio JUCE extension: the same plugin, one more format
+FetchContent_Declare(clap_juce_extensions
+    GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+    GIT_TAG 1a1f724153f7fe9960804b045d8d708f3eb29ac3)   # (main, 9.12.2026: the tags are older than JUCE 8)
+FetchContent_MakeAvailable(clap_juce_extensions)
+clap_juce_extensions_plugin(TARGET Prophet67
+    CLAP_ID "com.swtdr34mz.problem6"
+    CLAP_FEATURES instrument synthesizer stereo)
 
 # a picture of the editor, without a window (tools/snapshot.cpp): -DP67_SNAPSHOT=ON
 option(P67_SNAPSHOT "build Problem6Shot, the editor's picture" OFF)

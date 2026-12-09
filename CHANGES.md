@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: CLAP version in every download (Windows: put PROBLEM 6.clap into C:\Program Files\Common Files\CLAP, Linux: ~/.clap; the Mac installer does it for you).
+- New: VCM (SKIN menu): every voice gets its own small, fixed character - a few cents off, a filter a little brighter or darker, a touch louder or quieter - like a real instrument built from voice cards. OFF by default, so existing sounds stay as they are
+<!-- no-announce -->
 
 ## 1.8.0
 - New: HW LINK for your real Prophet-6 (program menu > HW LINK: YOUR PROPHET-6). Choose its MIDI ports and CONNECT, then GET the sound being played, a program, a bank or all of them into a library (Documents/PROBLEM 6/Hardware Library, one .syx per sound, exactly as the Prophet-6 sent it). LOAD a sound into PROBLEM 6, PLAY it on the Prophet-6, or WRITE it into one of its programs.

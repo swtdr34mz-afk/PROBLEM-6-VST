@@ -156,6 +156,13 @@ typedef struct {
 } voice_t;
 static voice_t V[NVOICE];
 #ifdef P67_PLUGIN
+#include "swtd_vcm.h"
+/* VCM: each voice its own fixed character (cards), on top of VINTAGE; the patch is kept to set it again */
+static swtd_vcm_card_t vcm_c[NVOICE];
+static float vcm_amt;
+static uint8_t vcm_p[NPARAM], vcm_havep;
+#endif
+#ifdef P67_PLUGIN
 typedef struct {                         /* a voice's character as eng_patch sets it (q_glide takes the voice there) */
     float c1, c2, ccut, cres, camp, cpw, cshape, cpw2, cshape2, cdrive, gl, gr, hdf;
     uint8_t far;
@@ -282,6 +289,9 @@ void eng_patch(const uint8_t *p)
 {
     int i;
     float a, s;
+#ifdef P67_PLUGIN
+    if (p != vcm_p) { memcpy(vcm_p, p, NPARAM); vcm_havep = 1; }
+#endif
     P.o1_semi = (float)p[P_O1_FREQ] - 24.0f;
     P.o2_semi = (float)p[P_O2_FREQ] - 24.0f + bip(p[P_O2_FINE]) * 0.5f;
     P.o1_shape = u7(p[P_O1_SHAPE]);
@@ -373,6 +383,16 @@ void eng_patch(const uint8_t *p)
         CV->ccut = a * 0.6f * V_CUT[i] + s * S_COL[i] * (1.0f / 12.0f);   /* octaves */
         CV->cres = 1.0f + 0.4f * a * V_RES[i];
         CV->camp = 1.0f + 0.35f * a * V_AMP[i];                           /* about +-3 dB */
+#ifdef P67_PLUGIN
+        {   /* VCM: the voice's card on top (0 %: all exactly 0 / 1) */
+            const swtd_vcm_card_t *k = &vcm_c[i];
+            tf *= k->env; td *= k->env; tr *= k->env;
+            CV->c1 += k->cents; CV->c2 += k->cents;
+            CV->ccut += k->cutoff;
+            CV->cres *= 1.0f + 2.0f * k->reso;
+            CV->camp *= k->level;
+        }
+#endif
         CV->cpw = 0.12f * a * V_PW[i];
         CV->cshape = 0.10f * a * V_SHP[i];
         CV->cpw2 = 0.10f * a * V_PW[NVOICE - 1 - i];
@@ -1737,9 +1757,24 @@ void eng_load(uint32_t *c1, uint32_t *c2, uint32_t *c1_peak, uint32_t *c2_peak)
 }
 
 /* -------------------------------------------------------------- the calls --- */
+#ifdef P67_PLUGIN
+void eng_vcm(float amount)
+{
+    amount = amount < 0.0f ? 0.0f : amount > 1.0f ? 1.0f : amount;
+    if (amount == vcm_amt) return;
+    vcm_amt = amount;
+    swtd_vcm_make(vcm_c, NVOICE, 1, swtd_vcm_seed("problem6"), amount);
+    if (vcm_havep) eng_patch(vcm_p);
+}
+#endif
+
 void eng_init(void)
 {
     int i;
+#ifdef P67_PLUGIN
+    vcm_amt = -1.0f;
+    eng_vcm(0.0f);
+#endif
     for (i = 0; i < NVOICE; i++) {
         V[i].id = -1;
         V[i].fade = 1.0f;
