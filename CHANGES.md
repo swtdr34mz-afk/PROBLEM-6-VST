@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: CLAP version in every download (Windows: put PROBLEM 6.clap into C:\Program Files\Common Files\CLAP, Linux: ~/.clap; the Mac installer does it for you).
 
 ## 1.8.0
 - New: HW LINK for your real Prophet-6 (program menu > HW LINK: YOUR PROPHET-6). Choose its MIDI ports and CONNECT, then GET the sound being played, a program, a bank or all of them into a library (Documents/PROBLEM 6/Hardware Library, one .syx per sound, exactly as the Prophet-6 sent it). LOAD a sound into PROBLEM 6, PLAY it on the Prophet-6, or WRITE it into one of its programs.
