@@ -97,6 +97,7 @@ void eng_press_all(float p);            /* every note's (MIDI channel pressure) 
 void eng_note_off(int id);
 void eng_sustain(int on);               /* the pedal */
 void eng_bend(float v);                 /* -1..1 (the patch's BEND range) */
+void eng_note_bend(int id, float semis);   /* MPE: one note's own bend on top (semitones) */
 void eng_mod(float v);                  /* the mod wheel 0..1: more LFO */
 void eng_cutoff_cc(int v);              /* MIDI CC 74 (-1: the patch's own) */
 #ifdef P67_PLUGIN

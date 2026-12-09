@@ -173,6 +173,7 @@ static float on_gain = 1.0f;            /* the level of the note being started (
 static float chan_press;                 /* MIDI channel pressure, curved (every note) */
 static uint8_t sustain;
 static float bend_v, mod_v;
+static float id_bend[128];             /* MPE: a note's own bend (semitones), by its id */
 static int cc_cut = -1;
 #ifdef P67_PLUGIN
 static float cc_cut_oct;               /* the plugin's CC 74: octaves on top of the knob (eng_cutoff_mod) */
@@ -956,7 +957,7 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
                 v->dr1 = v->dr2 = 0.0f;
             }
             v->pitch += (v->target - v->pitch) * P.glide_k;
-            p = v->pitch + PQ_BEND * P.bend;
+            p = v->pitch + PQ_BEND * P.bend + (v->id >= 0 && v->id < 128 ? id_bend[v->id] : 0.0f);
             /* AFTERTOUCH: the key's pressure (or the channel's), smoothed, to where it goes */
             v->press += (ri_maxf(v->ptgt, chan_press) - v->press) * (v->gate || v->sus ? P.at_k : P.at_kr);
             pp = v->press * PQ.at_amt;
@@ -1765,6 +1766,7 @@ void eng_sustain(int on) { ev_put(EV_SUS, 0, on ? 1 : 0, 0.0f); }
 void eng_all_off(void) { ev_put(EV_ALLOFF, 0, 0, 0.0f); }
 void eng_panic(void) { ev_put(EV_PANIC, 0, 0, 0.0f); }
 void eng_bend(float v) { bend_v = v; }
+void eng_note_bend(int id, float semis) { if (id >= 0 && id < 128) id_bend[id] = semis; }
 void eng_mod(float v) { mod_v = v; }
 void eng_cutoff_cc(int v) { cc_cut = v; }
 #ifdef P67_PLUGIN

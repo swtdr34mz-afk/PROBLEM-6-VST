@@ -94,6 +94,7 @@ void P67Engine::press(int id, float p) { d->eng_press(id, p); }
 void P67Engine::pressAll(float p) { d->eng_press_all(p); }
 void P67Engine::sustain(bool on) { d->eng_sustain(on ? 1 : 0); }
 void P67Engine::bend(float v) { d->eng_bend(v); }
+void P67Engine::noteBend(int id, float semis) { d->eng_note_bend(id, semis); }
 void P67Engine::modWheel(float v) { d->eng_mod(v); }
 void P67Engine::cutoffCC(int v) { d->eng_cutoff_cc(v); }
 void P67Engine::cutoffMod(float oct) { d->eng_cutoff_mod(oct); }

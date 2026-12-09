@@ -332,10 +332,25 @@ void Prophet67Processor::readGlobals()
 
 void Prophet67Processor::handleMidi(const juce::MidiMessage &m)
 {
-    if (m.isNoteOn())
+    const int ch = m.getChannel();
+    const bool own = mpeOn.load() && ch >= 2 && ch <= 16;   /* MPE lower zone: channels 2..16 are single notes */
+    if (m.isNoteOn()) {
+        if (own)
+            chNote[ch] = m.getNoteNumber();
+        engine.noteBend(m.getNoteNumber(), own ? chBend[ch] * 48.0f : 0.0f);
         split.noteDown(engine, m.getNoteNumber(), m.getFloatVelocity());
+    }
     else if (m.isNoteOff())
         split.noteUp(engine, m.getNoteNumber());
+    else if (m.isPitchWheel() && own) {
+        chBend[ch] = (float)(m.getPitchWheelValue() - 8192) / 8192.0f;
+        if (chNote[ch] >= 0)
+            engine.noteBend(chNote[ch], chBend[ch] * 48.0f);
+    }
+    else if (m.isChannelPressure() && own) {
+        if (chNote[ch] >= 0)
+            engine.press(chNote[ch], (float)m.getChannelPressureValue() / 127.0f);
+    }
     else if (m.isPitchWheel())
         engine.bend((float)(m.getPitchWheelValue() - 8192) / 8192.0f);
     else if (m.isChannelPressure())
@@ -480,6 +495,7 @@ void Prophet67Processor::getStateInformation(juce::MemoryBlock &destData)
     auto state = apvts.copyState();
     state.setProperty("program", program, nullptr);
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
+    state.setProperty("mpe", mpeOn.load(), nullptr);
     state.setProperty("uiPage", uiPage.load(), nullptr);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     copyXmlToBinary(*xml, destData);
@@ -493,6 +509,7 @@ void Prophet67Processor::setStateInformation(const void *data, int sizeInBytes)
         program = (int)state.getProperty("program", 0);
         uiScale = (float)(double)state.getProperty("uiScale", 0.82);
         uiPage = (int)state.getProperty("uiPage", 0);
+        mpeOn = (bool)state.getProperty("mpe", false);
         apvts.replaceState(state);
     }
 }
