@@ -26,6 +26,7 @@ public:
     void pressAll(float p);
     void sustain(bool on);
     void bend(float v);
+    void noteBend(int id, float semis);      /* MPE: one note's own bend on top */
     void modWheel(float v);
     void cutoffCC(int v);
     void cutoffMod(float oct);

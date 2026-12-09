@@ -654,10 +654,16 @@ void Prophet67Panel::skinMenu()
                       lcd::active && lcd::dark == (d == 1) && lcd::colour == c);
     m.addSeparator();
     m.addItem(7, "OG", true, !lcd::active);
+    m.addSeparator();
+    m.addItem(900000, "MPE", true, proc.mpeOn.load());
     juce::Component::SafePointer<Prophet67Panel> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withMinimumWidth(180), [self](int r) {
         if (!self || r <= 0)
             return;
+        if (r == 900000) {
+            self->proc.mpeOn = !self->proc.mpeOn.load();
+            return;
+        }
         if (r == 7) {
             self->setLook(true);
             return;

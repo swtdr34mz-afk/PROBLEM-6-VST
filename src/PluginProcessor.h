@@ -56,6 +56,7 @@ public:
     std::atomic<float> uiScale{0.82f};        /* the editor's size, kept with the project */
     std::atomic<int> uiPage{0};
     std::atomic<bool> dlSynced{false};
+    std::atomic<bool> mpeOn{false};          /* MPE: channels 2..16 each carry one note's bend and pressure */
 
     /* the user's own programs (WRITE): files in Documents/PROBLEM 6/Presets, after the 16 factory programs */
     struct UserPreset {
@@ -109,6 +110,8 @@ private:
     p67split::Settings sp;               /* LOW SPLIT's, read each block */
     bool arpSent = false;
     void readGlobals();
+    int chNote[17] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    float chBend[17] = {};
     bool pedal = false, susSent = false;  /* the sustain pedal; the sustain the engine has */
     void sustainUpdate();
 

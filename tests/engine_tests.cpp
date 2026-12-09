@@ -766,6 +766,26 @@ static void testP6Import()
     check(r > 1e-3 && r < 1.0 && std::isfinite(r), "it plays", fmt("rms %.4f", r));
 }
 
+/* MPE: a note's own bend moves only that note; another note's bend leaves it alone */
+static void testMpe()
+{
+    std::printf("MPE\n");
+    const int sr = 48000, len = sr / 2;
+    Patch pt = dry(preset(0));
+    Phrase ph = {{0, Ev::ON, 60, 0.8f, {}}};
+    auto run = [&](int id, float semis) {
+        return render(pt, sr, len, ph, {128}, [=](P67Engine &e, int) { e.noteBend(id, semis); });
+    };
+    Out a = run(60, 0.0f), b = run(60, 12.0f), c = run(64, 12.0f);
+    double dab = 0, dac = 0;
+    for (int i = 0; i < len; i++) {
+        dab += std::fabs(a.L[i] - b.L[i]);
+        dac += std::fabs(a.L[i] - c.L[i]);
+    }
+    check(dab > 1.0, "own bend moves the note", fmt("%.2f", dab));
+    check(dac < 1e-6, "another note's bend leaves it alone", fmt("%.6f", dac));
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !std::strcmp(argv[1], "bench")) {
@@ -827,6 +847,7 @@ int main(int argc, char **argv)
         else if (t == "switches") testSwitches();
         else if (t == "fxswitch") testFxSwitch();
         else if (t == "p6") testP6Import();
+        else if (t == "mpe") testMpe();
         std::printf("\n%d checks, %d failed\n", checks, failures);
         return failures ? 1 : 0;
     }
@@ -840,6 +861,7 @@ int main(int argc, char **argv)
     testFxSwitch();
     testFilter();
     testP6Import();
+    testMpe();
     bench();
     std::printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
