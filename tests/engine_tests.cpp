@@ -767,6 +767,45 @@ static void testP6Import()
 }
 
 /* MPE: a note's own bend moves only that note; another note's bend leaves it alone */
+
+/* the hardware link: PROBLEM 6's sound onto a Prophet-6's bytes. Over the bytes that came from it nothing moves when
+ * nothing changed, one knob moves its own byte, and a whole program sent and read back comes near */
+static void testHardware()
+{
+    std::vector<uint8_t> base(1024, 0);
+    base[27] = 100; base[7] = 110; base[8] = 90; base[19] = 120; base[20] = 40; base[36] = 10; base[40] = 127;
+    base[42] = 30; base[46] = 1; base[44] = 2; base[48] = 50; base[50] = 120; base[900] = 77;   /* (900: unknown) */
+    P6Program a;
+    check(p6FromRaw(base, a), "hw: a program from the bytes");
+    check(p6ToRaw(a, base) == base, "hw: the same sound sent back changes no byte");
+    P6Program b = a;
+    b.p[P_RESO] = (uint8_t)(a.p[P_RESO] + 30);
+    auto moved = p6ToRaw(b, base);
+    int changed = 0;
+    for (size_t k = 0; k < base.size(); k++)
+        changed += moved[k] != base[k];
+    P6Program back;
+    p6FromRaw(moved, back);
+    check(changed == 1 && moved[20] != base[20] && std::abs(back.p[P_RESO] - b.p[P_RESO]) <= 1, "hw: one knob, one byte",
+          std::to_string(changed) + " bytes");
+    check(moved[900] == 77, "hw: an unknown byte kept");
+    /* every factory program: how near it comes back (filter, envelopes, oscillators: within a step or two) */
+    int worst = 0;
+    const char *worstName = "";
+    for (int i = 0; i < NPRESETS; i++) {
+        P6Program w = a;
+        std::memcpy(w.p, FACTORY[i].p, NPARAM);
+        P6Program r;
+        p6FromRaw(p6ToRaw(w, base), r);
+        for (int k : {P_O1_FREQ, P_O2_FREQ, P_CUTOFF, P_RESO, P_FA, P_FD, P_FS, P_FR, P_AA, P_AD, P_AS, P_AR}) {
+            int d = std::abs((int)r.p[k] - (int)w.p[k]);
+            if (d > worst) { worst = d; worstName = FACTORY[i].name; }
+        }
+    }
+    std::printf("  hardware link: worst main knob off by %d (%s)\n", worst, worstName);
+    check(worst <= 4, "hw: factory programs come back near", std::to_string(worst));
+}
+
 static void testMpe()
 {
     std::printf("MPE\n");
@@ -862,6 +901,7 @@ int main(int argc, char **argv)
     testFilter();
     testP6Import();
     testMpe();
+    testHardware();
     bench();
     std::printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

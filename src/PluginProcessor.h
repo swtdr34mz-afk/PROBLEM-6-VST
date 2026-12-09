@@ -11,6 +11,7 @@
 #include "KeySplit.h"
 #include "vst_presets.h"
 #include "SwtdRemote.h"
+#include "SwtdHw.h"
 
 class Prophet67Processor : public juce::AudioProcessor
 {
@@ -121,9 +122,14 @@ private:
 public:
     /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
     swtd::remote::Remote remote{"PROBLEM 6", juce::Colour(0xffe8382f), this};
+    /* the hardware link (swtd-hw/): a real Prophet-6's sounds into a library and back, FOLLOW turns its knobs */
+    swtd::hw::Session hw{"PROBLEM 6"};
 
 private:
     void setupRemote();
+    void setupHardware();
+    std::vector<uint8_t> hwCache;        /* (FOLLOW asks often: the last answer, for the sound it was for) */
+    std::vector<uint8_t> hwCacheFor;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Processor)
 };

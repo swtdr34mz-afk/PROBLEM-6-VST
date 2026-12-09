@@ -4,6 +4,7 @@
 #include "PanelDialog.h"
 #include "P6Import.h"
 #include "PluginEditor.h"
+#include "BinaryData.h"
 #include "Sections.h"
 #include "fastmath.h"
 #include "envtab.h"
@@ -109,6 +110,54 @@ Prophet67Processor::Prophet67Processor()
 {
     loadUserPresets();
     setupRemote();
+    setupHardware();
+}
+
+/* the hardware link: the Prophet-6's description (swtd-hw/synths/, shared with 0MN1), its bytes to PROBLEM 6's sound
+ * and back (P6Import). The way out needs the bytes of a sound that came from the Prophet-6 (GET or LOAD first): what
+ * PROBLEM 6 has no knob for is taken from there */
+void Prophet67Processor::setupHardware()
+{
+    juce::String err;
+    hw.setProfile(swtd::hw::Profile::fromJson(
+        juce::String::fromUTF8(BinaryData::sequentialprophet6_json, BinaryData::sequentialprophet6_jsonSize), err));
+    jassert(hw.profile() != nullptr);
+    hw.hooks.load = [this](const swtd::hw::Dump &d) {
+        P6Program pr;
+        if (!p6FromRaw(d.raw, pr))
+            return;
+        for (int i = 0; i < NPARAM; i++)
+            if (auto *p = apvts.getParameter(paramId(i)))
+                p->setValueNotifyingHost(p->convertTo0to1((float)pr.p[i]));
+        for (auto [id, v] : {std::pair{"hp_vel", pr.hpVel}, {"hp_keytrk", pr.hpKt}, {"fenv_vel", pr.fenvVel}})
+            if (auto *p = apvts.getParameter(id))
+                p->setValueNotifyingHost(p->convertTo0to1((float)v));
+    };
+    hw.hooks.current = [this](const swtd::hw::Dump *base, std::vector<uint8_t> &raw) {
+        if (base == nullptr || base->raw.size() < 127)
+            return false;
+        P6Program pr;
+        for (int i = 0; i < NPARAM; i++)
+            pr.p[i] = (uint8_t)juce::jlimit(0, 255, (int)std::lround(apvts.getRawParameterValue(paramId(i))->load()));
+        pr.hpVel = (int)std::lround(apvts.getRawParameterValue("hp_vel")->load());
+        pr.hpKt = (int)std::lround(apvts.getRawParameterValue("hp_keytrk")->load());
+        pr.fenvVel = (int)std::lround(apvts.getRawParameterValue("fenv_vel")->load());
+        P6Program was;
+        p6FromRaw(base->raw, was);
+        pr.name = was.name;
+        /* the same sound over the same bytes as last time: the same answer */
+        std::vector<uint8_t> key(pr.p, pr.p + NPARAM);
+        key.push_back((uint8_t)pr.hpVel);
+        key.push_back((uint8_t)pr.hpKt);
+        key.push_back((uint8_t)pr.fenvVel);
+        key.insert(key.end(), base->raw.begin(), base->raw.end());
+        if (key != hwCacheFor) {
+            hwCache = p6ToRaw(pr, base->raw);
+            hwCacheFor = std::move(key);
+        }
+        raw = hwCache;
+        return true;
+    };
 }
 
 /* the phone remote: the filters, the envelopes, the effects, arp, glide and unison, and the programs (< >) */

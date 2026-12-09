@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+[minor]
+- New: HW LINK for your real Prophet-6 (program menu > HW LINK: YOUR PROPHET-6). Choose its MIDI ports and CONNECT, then GET the sound being played, a program, a bank or all of them into a library (Documents/PROBLEM 6/Hardware Library, one .syx per sound, exactly as the Prophet-6 sent it). LOAD a sound into PROBLEM 6, PLAY it on the Prophet-6, or WRITE it into one of its programs.
+- New: FOLLOW - turn a knob in PROBLEM 6 and the Prophet-6 follows (NRPN). Get a sound from the Prophet-6 first: PROBLEM 6's changes go onto it, everything PROBLEM 6 has no knob for stays as it was. On the Prophet-6, set GLOBAL > MIDI Param Receive to NRPN (or All) and MIDI SysEx on.
 
 ## 1.7.15
 - Filter: high cutoff settings now land exactly where they should - the top end was up to 14 % too low and sounded a bit dull

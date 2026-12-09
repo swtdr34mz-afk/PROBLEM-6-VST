@@ -24,3 +24,11 @@ std::vector<P6Program> p6ReadSysex(const uint8_t *data, size_t len);
 
 /* one program's 1024 unpacked bytes, converted */
 void p6Convert(const uint8_t *u, size_t n, P6Program &out);
+
+/* the hardware link (swtd-hw/): a Prophet-6 program's 1024 unpacked bytes and PROBLEM 6's sound, both ways. The way
+ * in is p6Convert. The way out is a search: PROBLEM 6's panel is not the Prophet-6's (its LFO, effects, mixer and
+ * curves map onto each other only roughly), so each byte that bears on what differs is set to the value whose sound,
+ * read back, comes nearest. It starts from the bytes that came from the Prophet-6 (base): what PROBLEM 6 does not know
+ * of the sound, and every byte whose change it would not hear, stays as it was there. */
+bool p6FromRaw(const std::vector<uint8_t> &raw, P6Program &out);
+std::vector<uint8_t> p6ToRaw(const P6Program &want, const std::vector<uint8_t> &base);
