@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.7.15
 - Filter: high cutoff settings now land exactly where they should - the top end was up to 14 % too low and sounded a bit dull
 
 ## 1.7.14
