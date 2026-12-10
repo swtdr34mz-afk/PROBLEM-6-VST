@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- [minor] A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - POLY PAD (pad), BRASS 6 (poly) and FAT BASS (bass). PROBLEM 6 is an instrument to learn, not a preset dispenser
+- Already had PROBLEM 6? Your own presets stay right where they are, and the old factory programs and the 50 of the sound library are kept for you in Presets/Legacy
+- New players get a short welcome card on the first start: start from INIT, learn from the SIGNATURE sounds, share your best sound on Discord - the Preset of the Month ships in the next update
 
 ## 1.8.1
 - New: CLAP version in every download (Windows: put PROBLEM 6.clap into C:\Program Files\Common Files\CLAP, Linux: ~/.clap; the Mac installer does it for you).

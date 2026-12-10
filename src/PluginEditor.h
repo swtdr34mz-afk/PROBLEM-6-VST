@@ -11,6 +11,7 @@
 #include "ui/Controls.h"
 #include "ui/Render.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 
 class Prophet67Panel : public juce::Component, public p67::Touch, private juce::Timer
 {
@@ -109,5 +110,6 @@ private:
     swtd::Tips tips { this, "problem-6-vst", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "problem-6-vst" };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Editor)
 };
