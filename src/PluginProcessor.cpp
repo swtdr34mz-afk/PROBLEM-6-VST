@@ -2,7 +2,10 @@
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "PluginProcessor.h"
 #include "PanelDialog.h"
+#include "SwtdWelcome.h"
+#include "WindowSize.h"
 #include "P6Import.h"
+#include <cstring>
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "Sections.h"
@@ -111,9 +114,61 @@ Prophet67Processor::Prophet67Processor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "PROPHET67", createLayout(&dlSynced))
 {
+    keepLegacyBank();
     loadUserPresets();
+    setCurrentProgram(0);                    /* a new instance starts from the INIT PATCH (a saved state replaces it) */
     setupRemote();
     setupHardware();
+}
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (POLY PAD pad, BRASS 6 poly, FAT BASS bass) - the
+ * rest is the player's to make. LEGACY: the sixteen factory programs and the 50 of the sound library, kept as their own
+ * presets for players who had PROBLEM 6 before (written once to Presets/Legacy) */
+const patch_t &Prophet67Processor::factoryPatch(int i)
+{
+    static const patch_t init = [] {
+        patch_t p = FACTORY[NPRESETS - 1];
+        std::memset(p.name, 0, sizeof p.name);
+        std::memcpy(p.name, "INIT PATCH", 10);
+        return p;
+    }();
+    switch (i) {
+    case 1: return FACTORY[0];
+    case 2: return FACTORY[1];
+    case 3: return FACTORY[3];
+    default: return init;
+    }
+}
+const patch_t &Prophet67Processor::legacyPatch(int k)
+{
+    return k < NPRESETS ? FACTORY[k] : VST_PRESETS[k - NPRESETS];
+}
+
+void Prophet67Processor::keepLegacyBank()
+{
+    auto docs = pdlg::docsOrAppData();
+    bool usedBefore = winsize::file("PROBLEM-6").existsAsFile() || docs.getChildFile("PROBLEM 6").isDirectory()
+                      || docs.getChildFile("PROPHET 67").isDirectory();
+    if (!welcome::firstRun("PROBLEM-6", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    for (int k = 0; k < NLEGACY; k++) {
+        auto &pt = legacyPatch(k);
+        juce::String name(pt.name, (size_t)strnlen(pt.name, NAME_LEN));
+        juce::XmlElement xml("PROPHET67PRESET");
+        xml.setAttribute("name", name);
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < NPARAM; i++)
+            xml.setAttribute("p" + juce::String(i), (int)pt.p[i]);
+        xml.setAttribute("hp_vel", (int)pt.p[P_FVEL]);
+        xml.setAttribute("hp_keytrk", (int)pt.p[P_KEYTRK]);
+        xml.setAttribute("fenv_vel", 0);
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(name) + ".p67");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
 }
 
 /* the hardware link: the Prophet-6's description (swtd-hw/synths/, shared with 0MN1), its bytes to PROBLEM 6's sound
@@ -212,6 +267,9 @@ void Prophet67Processor::loadUserPresets()
     auto p6 = p6Folder().findChildFiles(juce::File::findFiles, false, "*.p67");   /* after WRITE's: "000 NAME.p67" */
     p6.sort();
     files.addArray(p6);
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.p67");
+    old.sort();
+    files.addArray(old);   /* (the old bank last) */
     for (auto &f : files)
         if (auto xml = juce::XmlDocument::parse(f)) {
             if (!xml->hasTagName("PROPHET67PRESET"))
@@ -301,10 +359,8 @@ int Prophet67Processor::importP6(const juce::File &syx)
 
 const uint8_t *Prophet67Processor::programData(int index) const
 {
-    if (index >= 0 && index < NPRESETS)
-        return FACTORY[index].p;
-    if (index >= NPRESETS && index < NFACTORY)
-        return VST_PRESETS[index - NPRESETS].p;
+    if (index >= 0 && index < NFACTORY)
+        return factoryPatch(index).p;
     if (index >= NFACTORY && index < NFACTORY + (int)userPresets.size())
         return userPresets[(size_t)(index - NFACTORY)].p;
     return nullptr;
@@ -352,10 +408,8 @@ void Prophet67Processor::setCurrentProgram(int index)
 
 const juce::String Prophet67Processor::getProgramName(int index)
 {
-    if (index >= 0 && index < NPRESETS)
-        return juce::String(FACTORY[index].name, (size_t)NAME_LEN);   /* (a name of 12 has no nought) */
-    if (index >= NPRESETS && index < NFACTORY)
-        return juce::String(VST_PRESETS[index - NPRESETS].name, (size_t)NAME_LEN);
+    if (index >= 0 && index < NFACTORY)   /* (a name of 12 has no nought) */
+        return juce::String(factoryPatch(index).name, (size_t)strnlen(factoryPatch(index).name, NAME_LEN));
     if (index >= NFACTORY && index < NFACTORY + (int)userPresets.size())
         return userPresets[(size_t)(index - NFACTORY)].name;
     return {};

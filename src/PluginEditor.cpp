@@ -169,7 +169,7 @@ public:
     void mouseDown(const juce::MouseEvent &) override
     {
         down = true;
-        panel.proc.setCurrentProgram(NPRESETS - 1);   /* (the factory's last: INIT) */
+        panel.proc.setCurrentProgram(0);   /* (the INIT PATCH) */
         panel.repaint();
     }
     void mouseUp(const juce::MouseEvent &) override
@@ -1303,20 +1303,9 @@ void Prophet67Panel::presetMenu()
     auto item = [this](juce::PopupMenu &menu, int i) {
         menu.addItem(i + 1, juce::String(i).paddedLeft('0', 3) + "   " + proc.getProgramName(i), true, i == proc.getCurrentProgram());
     };
-    m.addSectionHeader("FACTORY");
-    for (int i = 0; i < NPRESETS; i++)
+    m.addSectionHeader("FACTORY");               /* the INIT PATCH and the three SIGNATURE sounds */
+    for (int i = 0; i < Prophet67Processor::NFACTORY; i++)
         item(m, i);
-    m.addSectionHeader("SOUND LIBRARY");        /* the VST's own 50, by kind */
-    for (int g = 0; g < NVST_GROUPS; g++) {
-        juce::PopupMenu sub;
-        int end = g + 1 < NVST_GROUPS ? VST_GROUPS[g + 1].first : NVST_PRESETS;
-        bool here = false;
-        for (int k = VST_GROUPS[g].first; k < end; k++) {
-            item(sub, NPRESETS + k);
-            here |= proc.getCurrentProgram() == NPRESETS + k;
-        }
-        m.addSubMenu(VST_GROUPS[g].name, sub, true, nullptr, here);
-    }
     m.addSectionHeader("YOUR PROGRAMS");
     bool own = false;
     for (int i = Prophet67Processor::NFACTORY; i < proc.programCount(); i++)
@@ -1425,10 +1414,27 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
         if (auto *k = dynamic_cast<p67::Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<p67::ParamView *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<LookButton *>(&c)) f = k->tip();
         return f;
     });
+    if (welcome::pending("PROBLEM-6")) {
+        welcome::Card::Info wi;
+        wi.plugin = "PROBLEM-6";
+        wi.title = "PROBLEM 6";
+        wi.glow = p67::col::redLed;
+        for (int i = 1; i < Prophet67Processor::NFACTORY && i <= 3; i++)
+            { juce::String n(Prophet67Processor::factoryPatch(i).name, (size_t)strnlen(Prophet67Processor::factoryPatch(i).name, NAME_LEN)); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<Prophet67Editor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 void Prophet67Editor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     help.place(0.9645f, 0.94f, 0.014f);
     float s = (float)getWidth() / (float)Prophet67Panel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
