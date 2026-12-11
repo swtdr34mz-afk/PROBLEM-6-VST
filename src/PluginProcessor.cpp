@@ -12,6 +12,7 @@
 #include "Sections.h"
 #include "fastmath.h"
 #include "envtab.h"
+#include "SwtdFolder.h"
 
 /* LOW SPLIT's scales and the rest: KeySplit.h (shared with the MPC plugin) */
 using namespace p67split;
@@ -147,9 +148,8 @@ const patch_t &Prophet67Processor::legacyPatch(int k)
 
 void Prophet67Processor::keepLegacyBank()
 {
-    auto docs = pdlg::docsOrAppData();
-    bool usedBefore = winsize::file("PROBLEM-6").existsAsFile() || docs.getChildFile("PROBLEM 6").isDirectory()
-                      || docs.getChildFile("PROPHET 67").isDirectory();
+    bool usedBefore = winsize::file("PROBLEM-6").existsAsFile() || swtd::folder::of("PROBLEM 6").isDirectory()
+                      || swtd::folder::of("PROPHET 67").isDirectory();
     if (!welcome::firstRun("PROBLEM-6", usedBefore))
         return;
     auto folder = presetFolder().getChildFile("Legacy");
@@ -253,8 +253,7 @@ void Prophet67Processor::setupRemote()
 juce::File Prophet67Processor::presetFolder()
 {
     /* PROBLEM 6 (until 1.0.8 PROPHET 67): the old folder's programs come along once, the old folder left as it was */
-    auto docs = pdlg::docsOrAppData();
-    auto now = docs.getChildFile("PROBLEM 6").getChildFile("Presets"), old = docs.getChildFile("PROPHET 67").getChildFile("Presets");
+    auto now = swtd::folder::of("PROBLEM 6").getChildFile("Presets"), old = swtd::folder::of("PROPHET 67").getChildFile("Presets");
     if (!now.isDirectory() && old.isDirectory())
         old.copyDirectoryTo(now);
     return now;
