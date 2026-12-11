@@ -1412,6 +1412,7 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
     float s = juce::jlimit(0.5f, 1.6f, std::abs(kept - 0.82f) < 1e-4f ? (float)winsize::last("PROBLEM-6", 0.82) : kept);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    help.withManual(kManual, juce::String::fromUTF8("PROBLEM 6"));
     addAndMakeVisible(help);
     help.place(0.9645f, 0.94f, 0.014f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */

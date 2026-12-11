@@ -7,6 +7,7 @@
  * or wheels (played from the DAW or a MIDI keyboard). */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "ui/Controls.h"
 #include "ui/Render.h"
