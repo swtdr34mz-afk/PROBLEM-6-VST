@@ -71,6 +71,7 @@ public:
         int p6 = -1;                      /* LOAD P6 SYSEX's: the Prophet-6's program number (else -1, WRITE's) */
     };
     std::vector<UserPreset> userPresets;
+    std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
     static juce::File presetFolder();
     void loadUserPresets();
     /* the folder read again (after an import): the sound playing keeps its number */
