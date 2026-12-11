@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "PluginProcessor.h"
+#include "SwtdPresets.h"
 #include "PanelDialog.h"
 #include "SwtdWelcome.h"
 #include "WindowSize.h"
@@ -262,14 +263,15 @@ juce::File Prophet67Processor::presetFolder()
 void Prophet67Processor::loadUserPresets()
 {
     userPresets.clear();
-    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.p67");
-    files.sort();
-    auto p6 = p6Folder().findChildFiles(juce::File::findFiles, false, "*.p67");   /* after WRITE's: "000 NAME.p67" */
+    userCategories.clear();
+    /* WRITE's (every subfolder a category: Bass, Pads ...; Legacy, the old bank, last), then the P6 LIBRARY */
+    juce::Array<juce::File> files;
+    for (auto &e : swtd::presets::scan(presetFolder(), "*.p67"))
+        if (!e.file.isAChildOf(p6Folder()))
+            files.add(e.file);
+    auto p6 = p6Folder().findChildFiles(juce::File::findFiles, false, "*.p67");   /* "000 NAME.p67" */
     p6.sort();
     files.addArray(p6);
-    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.p67");
-    old.sort();
-    files.addArray(old);   /* (the old bank last) */
     for (auto &f : files)
         if (auto xml = juce::XmlDocument::parse(f)) {
             if (!xml->hasTagName("PROPHET67PRESET"))
@@ -283,6 +285,7 @@ void Prophet67Processor::loadUserPresets()
             u.fenvVel = juce::jlimit(0, 127, xml->getIntAttribute("fenv_vel", 0));
             u.p6 = f.getParentDirectory() == p6Folder() ? juce::jlimit(-1, 999, xml->getIntAttribute("p6_program", -1)) : -1;
             userPresets.push_back(u);
+            userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
 }
 

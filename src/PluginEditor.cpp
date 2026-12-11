@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
 #include <map>
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
@@ -1307,12 +1308,18 @@ void Prophet67Panel::presetMenu()
     for (int i = 0; i < Prophet67Processor::NFACTORY; i++)
         item(m, i);
     m.addSectionHeader("YOUR PROGRAMS");
-    bool own = false;
+    std::vector<int> ownIdx;   /* WRITE's, by their subfolder (Bass, Pads ...) */
+    std::vector<juce::String> ownCat;
+    int ownCur = -1;
     for (int i = Prophet67Processor::NFACTORY; i < proc.programCount(); i++)
         if (proc.userPresets[(size_t)(i - Prophet67Processor::NFACTORY)].p6 < 0) {
-            item(m, i);
-            own = true;
+            if (i == proc.getCurrentProgram())
+                ownCur = (int)ownIdx.size();
+            ownIdx.push_back(i);
+            ownCat.push_back(proc.userCategories[(size_t)(i - Prophet67Processor::NFACTORY)]);
         }
+    bool own = !ownIdx.empty();
+    swtd::presets::addGrouped(m, ownCat, ownCur, [&](juce::PopupMenu &t, int k) { item(t, ownIdx[(size_t)k]); });
     if (!own)
         m.addItem(-1, "(WRITE keeps the sound as a program of your own)", false, false);
     /* LOAD P6 SYSEX's: by the Prophet-6's banks, numbered as on it */
