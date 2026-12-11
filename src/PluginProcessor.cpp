@@ -266,7 +266,7 @@ void Prophet67Processor::loadUserPresets()
     userCategories.clear();
     /* WRITE's (every subfolder a category: Bass, Pads ...; Legacy, the old bank, last), then the P6 LIBRARY */
     juce::Array<juce::File> files;
-    for (auto &e : swtd::presets::scan(presetFolder(), "*.p67"))
+    for (auto &e : swtd::presets::scan(presetFolder(), "*.p67", {"PROPHET 67"}))
         if (!e.file.isAChildOf(p6Folder()))
             files.add(e.file);
     auto p6 = p6Folder().findChildFiles(juce::File::findFiles, false, "*.p67");   /* "000 NAME.p67" */
