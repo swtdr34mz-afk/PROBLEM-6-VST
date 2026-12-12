@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.9.6
 - Tests: a preset change while keys are held is checked on every build (no hanging notes). <!-- no-announce -->
 
 ## 1.9.5
