@@ -62,6 +62,7 @@ public:
     std::atomic<int> uiPage{0};
     std::atomic<bool> dlSynced{false};
     std::atomic<bool> mpeOn{false};          /* MPE: channels 2..16 each carry one note's bend and pressure */
+    int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
 
     /* the user's own programs (WRITE): files in Documents/PROBLEM 6/Presets, after the 16 factory programs */
     struct UserPreset {
