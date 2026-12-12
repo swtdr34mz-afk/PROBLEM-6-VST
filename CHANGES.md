@@ -9,6 +9,76 @@ Discord post follow.
 ## Unreleased
 - Tests: a preset change while keys are held is checked on every build (no hanging notes). <!-- no-announce -->
 
+## 1.9.5
+- Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->
+
+## 1.9.4
+- Your own presets come back: sounds saved in another place (an older name of the plugin's folder, or Documents/AppData when one of them was blocked on a start) are gathered once into your presets, folders included; nothing is overwritten or deleted <!-- no-announce -->
+
+## 1.9.3
+- New: the manual is now inside the plugin. "?" → Manual opens it right on the panel, no internet needed (Esc or X closes it). The online manual with pictures is still one click away. <!-- no-announce -->
+
+## 1.9.2
+- Mac: the standalone app no longer crashes when you press "Bluetooth MIDI" in the Audio/MIDI settings - macOS now asks once for Bluetooth access and Bluetooth MIDI devices work <!-- no-announce -->
+
+## 1.9.1
+- Your own presets can live in folders now: every subfolder of your preset folder (Bass, Pluck, Pads ...) shows up as its own category in the preset menu <!-- no-announce -->
+
+## 1.9.0
+- A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - POLY PAD (pad), BRASS 6 (poly) and FAT BASS (bass). PROBLEM 6 is an instrument to learn, not a preset dispenser
+- Already had PROBLEM 6? Your own presets stay right where they are, and the old factory programs and the 50 of the sound library are kept for you in Presets/Legacy
+- New players get a short welcome card on the first start: start from INIT, learn from the SIGNATURE sounds, share your best sound on Discord - the Preset of the Month ships in the next update
+
+## 1.8.1
+- New: CLAP version in every download (Windows: put PROBLEM 6.clap into C:\Program Files\Common Files\CLAP, Linux: ~/.clap; the Mac installer does it for you).
+- New: VCM (SKIN menu): every voice gets its own small, fixed character - a few cents off, a filter a little brighter or darker, a touch louder or quieter - like a real instrument built from voice cards. OFF by default, so existing sounds stay as they are
+<!-- no-announce -->
+
+## 1.8.0
+- New: HW LINK for your real Prophet-6 (program menu > HW LINK: YOUR PROPHET-6). Choose its MIDI ports and CONNECT, then GET the sound being played, a program, a bank or all of them into a library (Documents/PROBLEM 6/Hardware Library, one .syx per sound, exactly as the Prophet-6 sent it). LOAD a sound into PROBLEM 6, PLAY it on the Prophet-6, or WRITE it into one of its programs.
+- New: FOLLOW - turn a knob in PROBLEM 6 and the Prophet-6 follows (NRPN). Get a sound from the Prophet-6 first: PROBLEM 6's changes go onto it, everything PROBLEM 6 has no knob for stays as it was. On the Prophet-6, set GLOBAL > MIDI Param Receive to NRPN (or All) and MIDI SysEx on.
+
+## 1.7.15
+- Filter: high cutoff settings now land exactly where they should - the top end was up to 14 % too low and sounded a bit dull
+
+## 1.7.14
+- MPE: switch it on in the SKIN menu - each note its own pitch bend (48 semitones) and pressure; saved with the project
+
+## 1.7.13
+- VINTAGE is now called SLOP, as on the original.
+- Turning a knob shows its value in the program display for a moment: Hz for cutoff and LFOs, semitones and cents for the oscillators, seconds for the envelopes, % for the rest.
+- The host shows the same values (envelope times as measured, LFO rate in Hz).
+- New BANK button next to TENS, as on the original: click BANK or TENS (it blinks), then a number key picks the bank or the tens and loads.
+- Sound: the voices sit in the middle like on the original (VOICE SPREAD now widens only a little), and RESONANCE keeps more of the bass and low mids (measured on a Prophet-6).
+- Prophet-6 SysEx import: the cutoff now lands where it sounds the same as on the hardware (measured); imported sounds were too dark before.
+- Double-click on OSC 2 FINE (and every other centre knob) returns to the middle again.
+
+## 1.7.12
+<!-- no-announce -->
+- Mac installer: the VST3 now goes into /Library/Audio/Plug-Ins/VST3/SWTDR34MZ (same as P0RT4L); an older copy right in VST3 is removed, so the DAW does not list it twice.
+
+## 1.7.11
+- Filter and amp envelopes: the knobs now behave like the real Prophet-6 - attack, decay and release follow curves measured on the hardware (thanks Emiliohlz22 for the recordings!).
+- LFO noise (RANDOM with FREQUENCY at the top) is now a real white-noise hiss on the cutoff and the pitch instead of a low gurgle.
+
+## 1.7.10
+- Fix: in the OG skin the effects with more than three controls (reverb, space, delay) now show all of their knobs.
+
+## 1.7.9
+- New: SKIN button (under PHONE): pick the look from a list.
+
+## 1.7.8
+- Fix: LOAD P6 SYSEX: a single-sound file that still carries the Prophet-6 default name "Basic Program" now shows up under its file name (e.g. BELBASSOP6-1) in P6 LIBRARY, so it is easy to find. (Thanks Emiliohlz22!)
+
+## 1.7.7
+- Fix: LOAD P6 SYSEX now goes straight to the first loaded program, shows the real folder the files went to (it can be AppData or a OneDrive Documents folder instead of Documents) and has an OPEN FOLDER button. A file that could not be written is no longer counted. (Thanks Emiliohlz22 for the report!)
+
+## 1.7.6
+- Type a value: Cmd-click (Ctrl-click on Windows/Linux) a knob or fader, type the number (units as shown: k, Hz, ms, s ...) or a switch's setting, Enter. Esc or a click elsewhere closes the box.
+
+## 1.7.5
+- Tests: the amp envelope's longest release is checked on every build. <!-- no-announce -->
+
 ## 1.7.4
 - The display now also shows what you turn on a MIDI controller (MIDI learn) or what host automation moves: name and value, just like turning a knob with the mouse.
 

@@ -7,10 +7,12 @@
  * or wheels (played from the DAW or a MIDI keyboard). */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "ui/Controls.h"
 #include "ui/Render.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 
 class Prophet67Panel : public juce::Component, public p67::Touch, private juce::Timer
 {
@@ -24,16 +26,19 @@ public:
 
     Prophet67Processor &proc;
     std::unique_ptr<juce::Component> phone;
+    std::unique_ptr<juce::Component> hwLink;   /* HW LINK (swtd-hw): opened from the program menu, beside LOAD P6 SYSEX */
     void makePhone();
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections();
     int fx = 0;                          /* the effect EFFECTS shows (SELECT) */
-    int tens = 0;                        /* TENS SELECT */
+    int tens = 0;                        /* the current program / 10 (its bank and tens) */
+    int armed = 0;                       /* 1: BANK, 2: TENS blinking (the next key sets it) */
+    juce::Component *selButtons[2] = {};
     void selectFx(int f);
     void presetMenu();
     void loadP6();                     /* LOAD P6 SYSEX (the program menu) */
     std::unique_ptr<juce::FileChooser> chooser;
-    static constexpr int LOAD_P6 = 100000;
+    static constexpr int LOAD_P6 = 100000, HW_LINK = 100001;
     
     juce::String fxValueText() const;
 
@@ -42,6 +47,10 @@ public:
     void openLight();
     void paintOverChildren(juce::Graphics &) override;
     juce::Component *lightButton = nullptr;
+    /* the look: OG (the classic panel, rendered) or the LCD; its buttons, shown for the one in use */
+    std::vector<juce::Component *> lcdButtons, ogButtons;
+    void setLook(bool og);
+    void skinMenu();
     /* the panel's picture made again */
     void redrawPanel()
     {
@@ -71,6 +80,9 @@ private:
 
     juce::RangedAudioParameter *shown = nullptr, *fxShown = nullptr;
     juce::uint32 shownAt = 0;
+    bool fromWatch = false;                     /* touched() by a host/MIDI change: no readout */
+    static constexpr juce::uint32 READOUT_MS = 1200;
+    juce::String readout() const;               /* the knob just turned, "CUTOFF 1.2K" (empty: the name) */
     int shownProgram = -1;
     bool shownEdited = false;
     int tick = 0;
@@ -97,6 +109,8 @@ private:
     szoom::Driver zoom{*this, panel, (float)Prophet67Panel::W, (float)Prophet67Panel::H, p67::col::legend, p67::col::legend, &panel.sharp};   /* (the section zoom) */
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
     swtd::Tips tips { this, "problem-6-vst", kTips };
+    swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "problem-6-vst" };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Editor)
 };

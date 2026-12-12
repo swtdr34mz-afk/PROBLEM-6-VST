@@ -6,6 +6,7 @@
 #include "P67Engine.h"
 #include "plat.h"
 #include "fastmath.h"
+#include "swtd_vcm.h"   /* (before the class: engine.c includes it again inside, where it is then skipped) */
 #include <cstring>
 #include <cmath>
 #include <vector>
@@ -94,11 +95,13 @@ void P67Engine::press(int id, float p) { d->eng_press(id, p); }
 void P67Engine::pressAll(float p) { d->eng_press_all(p); }
 void P67Engine::sustain(bool on) { d->eng_sustain(on ? 1 : 0); }
 void P67Engine::bend(float v) { d->eng_bend(v); }
+void P67Engine::noteBend(int id, float semis) { d->eng_note_bend(id, semis); }
 void P67Engine::modWheel(float v) { d->eng_mod(v); }
 void P67Engine::cutoffCC(int v) { d->eng_cutoff_cc(v); }
 void P67Engine::cutoffMod(float oct) { d->eng_cutoff_mod(oct); }
 void P67Engine::hpExtra(int vel, int keytrk, int fenvVel) { d->eng_hp_extra(vel, keytrk, fenvVel); }
 void P67Engine::quality(bool high) { d->eng_quality(high ? 1 : 0); }
+void P67Engine::vcm(float amount) { d->eng_vcm(amount); }
 void P67Engine::allOff() { d->eng_all_off(); }
 void P67Engine::panic() { d->eng_panic(); }
 void P67Engine::tempo(float bpm, float swing) { d->eng_tempo(bpm, swing); }

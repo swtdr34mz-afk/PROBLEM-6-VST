@@ -31,7 +31,7 @@ ROOT = os.path.dirname(HERE)
 NAME = "PROBLEM 6"
 ENGINE = [  # (from the repository, into the project's src/)
     "src/P67Engine.cpp", "src/P67Engine.h", "src/KeySplit.h",
-    "dsp/engine.c", "dsp/fx.c", "dsp/clock.c", "dsp/engine.h", "dsp/core.h", "dsp/fastmath.h",
+    "dsp/engine.c", "dsp/fx.c", "dsp/clock.c", "dsp/engine.h", "dsp/swtd_vcm.h", "dsp/core.h", "dsp/fastmath.h", "dsp/envtab.h",
     "shim/plat.h",
 ]
 DEFINES = ["P67_PLUGIN=1", "PLAT_HOST=1", "P67_MPC=1"]

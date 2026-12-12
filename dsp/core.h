@@ -104,11 +104,13 @@ INL float k_sr(float k) { return SRS == 1.0f ? k : 1.0f - fm_powf(1.0f - k, 1.0f
 INL float u7(int v) { return (float)v * (1.0f / 127.0f); }
 INL float bip(int v) { return v >= 64 ? (float)(v - 64) * (1.0f / 63.0f) : (float)(v - 64) * (1.0f / 64.0f); }
 INL float flush_dn(float x) { return fm_fabsf(x) < 1e-15f ? 0.0f : x; }
-/* tan(w) for w 0 .. ~1.2 (the filters' prewarped coefficient): odd series, 7 % low at the top, exact below 0.6 */
+/* tan(w) for w 0 .. ~1.3 (the filters' prewarped coefficient): a rational (Pade) fit, under 0.01 % off up to the
+ * top of the cutoff range (the old odd series was 7-14 % low there, so high cutoffs sat too low) */
 INL float tan_w(float w)
 {
     float w2 = w * w;
-    return w * (1.0f + w2 * (0.33333f + w2 * (0.13333f + w2 * 0.05397f)));
+    return w * (135135.0f + w2 * (-17325.0f + w2 * 378.0f))
+           / (135135.0f + w2 * (-62370.0f + w2 * (3150.0f - w2 * 28.0f)));
 }
 INL uint32_t rnd_u(uint32_t *s)
 {

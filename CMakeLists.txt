@@ -21,6 +21,7 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+include(FetchContent)
 set(P67_JUCE_DIR "" CACHE PATH "a JUCE checkout (empty: from GitHub)")
 if(P67_JUCE_DIR)
     add_subdirectory(${P67_JUCE_DIR} juce)
@@ -57,19 +58,24 @@ juce_add_plugin(Prophet67
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
-    MICROPHONE_PERMISSION_ENABLED FALSE)
+    MICROPHONE_PERMISSION_ENABLED FALSE
+    # the standalone's Audio/MIDI settings have a "Bluetooth MIDI" button; without this text macOS kills the app
+    BLUETOOTH_PERMISSION_ENABLED TRUE
+    BLUETOOTH_PERMISSION_TEXT "PROBLEM 6 uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
 juce_add_binary_data(P67Fonts SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    swtd-hw/synths/sequential-prophet-6.json)
 
 target_sources(Prophet67 PRIVATE
     src/P67Engine.cpp
     src/P6Import.cpp
     swtd-remote/SwtdRemote.cpp
+    swtd-hw/SwtdHw.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Look.cpp
@@ -79,7 +85,7 @@ target_sources(Prophet67 PRIVATE
     dsp/presets.c
     src/vst_presets.c)
 
-target_include_directories(Prophet67 PRIVATE shim dsp src swtd-remote)
+target_include_directories(Prophet67 PRIVATE shim dsp src swtd-remote swtd-hw)
 
 target_compile_definitions(Prophet67 PUBLIC
     P67_PLUGIN=1
@@ -99,14 +105,23 @@ target_link_libraries(Prophet67
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+# CLAP (Bitwig, Reaper, FL Studio, Studio One …) from the free-audio JUCE extension: the same plugin, one more format
+FetchContent_Declare(clap_juce_extensions
+    GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+    GIT_TAG 1a1f724153f7fe9960804b045d8d708f3eb29ac3)   # (main, 9.12.2026: the tags are older than JUCE 8)
+FetchContent_MakeAvailable(clap_juce_extensions)
+clap_juce_extensions_plugin(TARGET Prophet67
+    CLAP_ID "com.swtdr34mz.problem6"
+    CLAP_FEATURES instrument synthesizer stereo)
+
 # a picture of the editor, without a window (tools/snapshot.cpp): -DP67_SNAPSHOT=ON
 option(P67_SNAPSHOT "build Problem6Shot, the editor's picture" OFF)
 if(P67_SNAPSHOT)
     juce_add_console_app(Problem6Shot PRODUCT_NAME "Problem6Shot")
-    target_sources(Problem6Shot PRIVATE tools/snapshot.cpp src/P67Engine.cpp src/P6Import.cpp swtd-remote/SwtdRemote.cpp
+    target_sources(Problem6Shot PRIVATE tools/snapshot.cpp src/P67Engine.cpp src/P6Import.cpp swtd-remote/SwtdRemote.cpp swtd-hw/SwtdHw.cpp
         src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp src/ui/Controls.cpp src/ui/Render.cpp dsp/params.c dsp/presets.c
         src/vst_presets.c)
-    target_include_directories(Problem6Shot PRIVATE shim dsp src swtd-remote)
+    target_include_directories(Problem6Shot PRIVATE shim dsp src swtd-remote swtd-hw)
     target_compile_definitions(Problem6Shot PRIVATE P67_PLUGIN=1 PLAT_HOST=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0)
     target_link_libraries(Problem6Shot PRIVATE P67Fonts juce::juce_audio_utils juce::juce_recommended_config_flags)

@@ -120,6 +120,18 @@ The FM-1's CPU limits do not apply, so all seven voices always play at full qual
 
 **Section zoom:** click a section's name (OSCILLATOR 2 or LOW SPLIT) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its name again brings the whole panel back.
 
+
+## Hardware link (your real Prophet-6)
+
+In the program menu, **HW LINK: YOUR PROPHET-6** connects PROBLEM 6 to a Prophet-6 over its own MIDI ports (a VST3
+host passes no SysEx to a plugin; on Windows a port can be used by one program at a time). **GET** the sound being
+played, a program, a bank or all of them into a library (*Documents/PROBLEM 6/Hardware Library*, one .syx per sound,
+exactly as the Prophet-6 sent it); **LOAD** one into PROBLEM 6, **PLAY** it on the Prophet-6, **WRITE** it into a
+program. **FOLLOW**: PROBLEM 6's knobs move the Prophet-6's (NRPN). Its panel is not the Prophet-6's, so each change
+is turned into the Prophet-6 value that comes nearest, on top of a sound got from it first: what PROBLEM 6 has no
+knob for stays as it was. On the Prophet-6: GLOBAL > *MIDI Param Receive* NRPN (or All), *MIDI SysEx* on. The
+description (`swtd-hw/synths/`) is shared with the browser librarian [0MN1](https://swtdr34mz-afk.github.io/0MN1/).
+
 ## Phone remote
 
 **PHONE** (bottom right, under the swtdr34mz badge): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets both filters, both envelopes, chorus, reverb, delay, the LFO and vintage, ARP (on, hold, mode, rate), unison, glide and the programs (< >).

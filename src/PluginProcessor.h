@@ -11,6 +11,7 @@
 #include "KeySplit.h"
 #include "vst_presets.h"
 #include "SwtdRemote.h"
+#include "SwtdHw.h"
 
 class Prophet67Processor : public juce::AudioProcessor
 {
@@ -33,7 +34,11 @@ public:
     double getTailLengthSeconds() const override { return 8.0; }
 
     /* the programs: the 16 factory programs (the FM-1's and the MPC's), the VST's own 50, then the user's own */
-    static constexpr int NFACTORY = NPRESETS + NVST_PRESETS;
+    static constexpr int NFACTORY = 4;                       /* INIT PATCH + three SIGNATURE sounds */
+    static constexpr int NLEGACY = NPRESETS + NVST_PRESETS;  /* the old bank: Presets/Legacy for earlier players */
+    static const patch_t &factoryPatch(int i);
+    static const patch_t &legacyPatch(int k);
+    void keepLegacyBank();
     /* A VST3 host (Cubase, FL Studio) sizes its program parameter when the plugin opens: a patch saved later lay
      * past that size, so the host answered the save with another patch. The VST3 host is told a fixed number
      * of slots instead; the slots past the real patches are empty. */
@@ -56,6 +61,7 @@ public:
     std::atomic<float> uiScale{0.82f};        /* the editor's size, kept with the project */
     std::atomic<int> uiPage{0};
     std::atomic<bool> dlSynced{false};
+    std::atomic<bool> mpeOn{false};          /* MPE: channels 2..16 each carry one note's bend and pressure */
 
     /* the user's own programs (WRITE): files in Documents/PROBLEM 6/Presets, after the 16 factory programs */
     struct UserPreset {
@@ -65,6 +71,7 @@ public:
         int p6 = -1;                      /* LOAD P6 SYSEX's: the Prophet-6's program number (else -1, WRITE's) */
     };
     std::vector<UserPreset> userPresets;
+    std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
     static juce::File presetFolder();
     void loadUserPresets();
     /* the folder read again (after an import): the sound playing keeps its number */
@@ -83,9 +90,11 @@ public:
     int writePreset(const juce::String &name);   /* the sound as it is now, kept under this name: its program number */
     /* LOAD P6 SYSEX: a Prophet-6 SysEx file's programs, written as the user's own (Presets/P6 LIBRARY): how many */
     int importP6(const juce::File &syx);
+    int lastImportedP6 = -1;   /* the first program number of the last import */
     static juce::File p6Folder() { return presetFolder().getChildFile("P6 LIBRARY"); }
     const uint8_t *programData(int index) const;   /* DELAY SYNC on: TIME shows notes (for the host's and the editor's text) */
     juce::AudioProcessorValueTreeState apvts;
+    static juce::String valueText(int i, int v);   /* a knob's value as the panel shows it */
     static juce::String paramId(int i) { return "p" + juce::String(i); }
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout(std::atomic<bool> *dlSynced);
 
@@ -107,6 +116,8 @@ private:
     p67split::Settings sp;               /* LOW SPLIT's, read each block */
     bool arpSent = false;
     void readGlobals();
+    int chNote[17] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    float chBend[17] = {};
     bool pedal = false, susSent = false;  /* the sustain pedal; the sustain the engine has */
     void sustainUpdate();
 
@@ -116,9 +127,14 @@ private:
 public:
     /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
     swtd::remote::Remote remote{"PROBLEM 6", juce::Colour(0xffe8382f), this};
+    /* the hardware link (swtd-hw/): a real Prophet-6's sounds into a library and back, FOLLOW turns its knobs */
+    swtd::hw::Session hw{"PROBLEM 6"};
 
 private:
     void setupRemote();
+    void setupHardware();
+    std::vector<uint8_t> hwCache;        /* (FOLLOW asks often: the last answer, for the sound it was for) */
+    std::vector<uint8_t> hwCacheFor;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Prophet67Processor)
 };

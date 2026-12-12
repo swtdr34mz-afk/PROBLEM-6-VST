@@ -340,8 +340,8 @@ void testPresets()
             Patch pt = preset(i);
             Out o = render(pt, sr, S(7.0, sr), demo(sr));
             Patch d = dry(pt);
-            Out od = render(d, sr, S(24.0, sr), demo(sr), {512});   /* (the longest release: 12 s to -70 dB) */
-            double tail = rms(od.L, S(23.5, sr));
+            Out od = render(d, sr, S(40.0, sr), demo(sr), {512});   /* (the longest release, the Prophet-6's: 20 s to -60 dB) */
+            double tail = rms(od.L, S(39.5, sr));
             bool ok = finite(o) && peak(o) < 2.0 && od.voicesAtEnd == 0 && tail < 1e-5;
             if (!ok || sr == 44100)
                 check(ok, fmt("%-12.12s %6d", i < NPRESETS ? FACTORY[i].name : VST_PRESETS[i - NPRESETS].name, sr).c_str(),
@@ -390,6 +390,21 @@ void testHeld()
         check(ra <= rb * 2.0 + 5e-3, fmt("preset %d -> %d while keys are held", k, k2).c_str(),
               fmt("%.5f rms 12 s after the keys (%.5f without the change)", ra, rb));
     }
+/* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
+ * was a bug in SUPER GEMEIN - this keeps it from coming back) */
+void testRelease()
+{
+    std::puts("amp release");
+    Patch pt = dry(preset(NPRESETS - 1));
+    pt.p[P_AS] = 255;
+    pt.p[P_AR] = 255;
+    int sr = 44100;
+    Phrase ph = {{S(0.1, sr), Ev::ON, 60, 0.8f, {}}, {S(0.6, sr), Ev::OFF, 60, 0, {}}};
+    Out o = render(pt, sr, S(1.7, sr), ph);
+    double s2 = 0;
+    for (int k = S(1.6, sr); k < S(1.7, sr); k++) s2 += (double)o.L[k] * o.L[k] + (double)o.R[k] * o.R[k];
+    double rms = std::sqrt(s2 / (2.0 * S(0.1, sr)));
+    check(rms > 0.001, "amp RELEASE at max: still sounds a second after the key", fmt("rms %.4f", rms));
 }
 
 /* the rates: a note's pitch, the LFO's speed, the glide's and the envelopes' times are the same at any rate */
@@ -545,8 +560,8 @@ void testFuzz()
             ph.push_back({end, Ev::SUS, 0, 0, {}});
             for (int n = 0; n < 128; n++)
                 ph.push_back({end, Ev::OFF, n, 0, {}});
-            Out o = render(pt, sr, S(30.0, sr), ph, {64, 333, 17});
-            double tail = rms(o.L, S(29.0, sr));
+            Out o = render(pt, sr, S(40.0, sr), ph, {64, 333, 17});   /* (room for the longest release) */
+            double tail = rms(o.L, S(39.0, sr));
             bool ok = finite(o) && peak(o) < 2.0 && o.voicesAtEnd == 0 && tail < 1e-5;
             check(ok, fmt("seed %d %6d", seed, sr).c_str(),
                   fmt("peak %.2f  voices left %d  tail %.1f dB", peak(o), o.voicesAtEnd, 20 * std::log10(tail + 1e-12)));
@@ -774,6 +789,90 @@ static void testP6Import()
     check(r > 1e-3 && r < 1.0 && std::isfinite(r), "it plays", fmt("rms %.4f", r));
 }
 
+/* MPE: a note's own bend moves only that note; another note's bend leaves it alone */
+
+/* the hardware link: PROBLEM 6's sound onto a Prophet-6's bytes. Over the bytes that came from it nothing moves when
+ * nothing changed, one knob moves its own byte, and a whole program sent and read back comes near */
+static void testHardware()
+{
+    std::vector<uint8_t> base(1024, 0);
+    base[27] = 100; base[7] = 110; base[8] = 90; base[19] = 120; base[20] = 40; base[36] = 10; base[40] = 127;
+    base[42] = 30; base[46] = 1; base[44] = 2; base[48] = 50; base[50] = 120; base[900] = 77;   /* (900: unknown) */
+    P6Program a;
+    check(p6FromRaw(base, a), "hw: a program from the bytes");
+    check(p6ToRaw(a, base) == base, "hw: the same sound sent back changes no byte");
+    P6Program b = a;
+    b.p[P_RESO] = (uint8_t)(a.p[P_RESO] + 30);
+    auto moved = p6ToRaw(b, base);
+    int changed = 0;
+    for (size_t k = 0; k < base.size(); k++)
+        changed += moved[k] != base[k];
+    P6Program back;
+    p6FromRaw(moved, back);
+    check(changed == 1 && moved[20] != base[20] && std::abs(back.p[P_RESO] - b.p[P_RESO]) <= 1, "hw: one knob, one byte",
+          std::to_string(changed) + " bytes");
+    check(moved[900] == 77, "hw: an unknown byte kept");
+    /* every factory program: how near it comes back (filter, envelopes, oscillators: within a step or two) */
+    int worst = 0;
+    const char *worstName = "";
+    for (int i = 0; i < NPRESETS; i++) {
+        P6Program w = a;
+        std::memcpy(w.p, FACTORY[i].p, NPARAM);
+        P6Program r;
+        p6FromRaw(p6ToRaw(w, base), r);
+        for (int k : {P_O1_FREQ, P_O2_FREQ, P_CUTOFF, P_RESO, P_FA, P_FD, P_FS, P_FR, P_AA, P_AD, P_AS, P_AR}) {
+            int d = std::abs((int)r.p[k] - (int)w.p[k]);
+            if (d > worst) { worst = d; worstName = FACTORY[i].name; }
+        }
+    }
+    std::printf("  hardware link: worst main knob off by %d (%s)\n", worst, worstName);
+    check(worst <= 4, "hw: factory programs come back near", std::to_string(worst));
+}
+
+/* VCM: off = the sound as before; on = the voices differ, and the same voice sounds the same again; the cards stay
+ * through a patch change */
+static void testVcm()
+{
+    std::printf("\nVCM\n");
+    auto grab = [](float amt, bool repatch) {
+        P67Engine e;
+        e.prepare(48000.0);
+        e.patch(preset(0).p);
+        e.vcm(amt);
+        if (repatch) e.patch(preset(0).p);
+        e.noteOn(1, 60, 0.8f, 1.0f);
+        e.noteOn(2, 64, 0.8f, 1.0f);
+        e.noteOn(3, 67, 0.8f, 1.0f);
+        std::vector<float> L(24000), R(24000);
+        e.render(L.data(), R.data(), 24000);
+        return L;
+    };
+    auto a = grab(0.0f, false), b = grab(1.0f, false), c = grab(1.0f, true);
+    double d1 = 0, d2 = 0;
+    for (size_t i = 0; i < a.size(); i++) { d1 += std::fabs(a[i] - b[i]); d2 += std::fabs(b[i] - c[i]); }
+    check(d1 > 0.5, "VCM on changes the voices", fmt("%.3f", d1));
+    check(d2 == 0.0, "VCM: the same cards again, also after a patch change", fmt("%.6f", d2));
+}
+
+static void testMpe()
+{
+    std::printf("MPE\n");
+    const int sr = 48000, len = sr / 2;
+    Patch pt = dry(preset(0));
+    Phrase ph = {{0, Ev::ON, 60, 0.8f, {}}};
+    auto run = [&](int id, float semis) {
+        return render(pt, sr, len, ph, {128}, [=](P67Engine &e, int) { e.noteBend(id, semis); });
+    };
+    Out a = run(60, 0.0f), b = run(60, 12.0f), c = run(64, 12.0f);
+    double dab = 0, dac = 0;
+    for (int i = 0; i < len; i++) {
+        dab += std::fabs(a.L[i] - b.L[i]);
+        dac += std::fabs(a.L[i] - c.L[i]);
+    }
+    check(dab > 1.0, "own bend moves the note", fmt("%.2f", dab));
+    check(dac < 1e-6, "another note's bend leaves it alone", fmt("%.6f", dac));
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !std::strcmp(argv[1], "bench")) {
@@ -835,6 +934,7 @@ int main(int argc, char **argv)
         else if (t == "switches") testSwitches();
         else if (t == "fxswitch") testFxSwitch();
         else if (t == "p6") testP6Import();
+        else if (t == "mpe") testMpe();
         std::printf("\n%d checks, %d failed\n", checks, failures);
         return failures ? 1 : 0;
     }
@@ -842,12 +942,16 @@ int main(int argc, char **argv)
     testBuffers();
     testRates();
     testHeld();
+    testRelease();
     testZipper(false);
     testFuzz();
     testSwitches();
     testFxSwitch();
     testFilter();
     testP6Import();
+    testMpe();
+    testVcm();
+    testHardware();
     bench();
     std::printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

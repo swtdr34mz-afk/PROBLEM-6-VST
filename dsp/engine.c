@@ -156,6 +156,13 @@ typedef struct {
 } voice_t;
 static voice_t V[NVOICE];
 #ifdef P67_PLUGIN
+#include "swtd_vcm.h"
+/* VCM: each voice its own fixed character (cards), on top of VINTAGE; the patch is kept to set it again */
+static swtd_vcm_card_t vcm_c[NVOICE];
+static float vcm_amt;
+static uint8_t vcm_p[NPARAM], vcm_havep;
+#endif
+#ifdef P67_PLUGIN
 typedef struct {                         /* a voice's character as eng_patch sets it (q_glide takes the voice there) */
     float c1, c2, ccut, cres, camp, cpw, cshape, cpw2, cshape2, cdrive, gl, gr, hdf;
     uint8_t far;
@@ -173,6 +180,7 @@ static float on_gain = 1.0f;            /* the level of the note being started (
 static float chan_press;                 /* MIDI channel pressure, curved (every note) */
 static uint8_t sustain;
 static float bend_v, mod_v;
+static float id_bend[128];             /* MPE: a note's own bend (semitones), by its id */
 static int cc_cut = -1;
 #ifdef P67_PLUGIN
 static float cc_cut_oct;               /* the plugin's CC 74: octaves on top of the knob (eng_cutoff_mod) */
@@ -257,6 +265,19 @@ static void ev_put(int type, int id, int note, float vel) { ev_put2(type, id, no
 
 /* ------------------------------------------------------------- the patch --- */
 static float env_seconds(int v) { return 0.001f * fm_exp2f((float)v * (14.2877f / 127.0f)); }   /* 1 ms .. 20 s */
+#ifdef P67_PLUGIN
+/* the envelopes' knobs as the Prophet-6's are: measured on a real one (C0PYC4T, its AMP envelope; the filter's is the
+ * same generator). The knob's place (0..100 %) -> seconds: the attack to the top, decay and release to -60 dB (from
+ * the -20 dB times, x3, where the quiet end was lost in the noise). Between the points: straight in log time */
+#include "envtab.h"
+#define ENV_A(v) (env_tab(ENV_ATT, v) * 0.6824f)      /* (to 1 from nought, aiming at 1.3: 1 / ln(1.3 / 0.3)) */
+#define ENV_D(v) (env_tab(ENV_DEC, v) * 0.14476f)     /* (-60 dB: 1 / ln(1000)) */
+#define ENV_R(v) (env_tab(ENV_REL, v) * 0.14476f)
+#else
+#define ENV_A(v) (env_seconds(v) * 0.6824f)
+#define ENV_D(v) (env_seconds(v) * 0.2171f)
+#define ENV_R(v) (env_seconds(v) * 0.2171f)
+#endif
 static float cutoff_oct(float v) { return 4.321928f + v * (9.965784f / 255.0f); }   /* log2: 20 Hz .. 20 kHz, 0..255 */
 static float sq_sign(float x) { return x * fm_fabsf(x); }
 
@@ -268,6 +289,9 @@ void eng_patch(const uint8_t *p)
 {
     int i;
     float a, s;
+#ifdef P67_PLUGIN
+    if (p != vcm_p) { memcpy(vcm_p, p, NPARAM); vcm_havep = 1; }
+#endif
     P.o1_semi = (float)p[P_O1_FREQ] - 24.0f;
     P.o2_semi = (float)p[P_O2_FREQ] - 24.0f + bip(p[P_O2_FINE]) * 0.5f;
     P.o1_shape = u7(p[P_O1_SHAPE]);
@@ -343,7 +367,13 @@ void eng_patch(const uint8_t *p)
     P.spread = s;
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &V[i];
-        float pan = S_PAN[i] * s * (0.6f + 0.4f * s), th = (pan + 1.0f) * 0.7853982f;
+#ifdef P67_PLUGIN
+        /* (the Prophet-6's voices all sit in the middle: SPREAD only widens a little, up to about a third) */
+        float pan = S_PAN[i] * s * (0.6f + 0.4f * s) * 0.35f;
+#else
+        float pan = S_PAN[i] * s * (0.6f + 0.4f * s);
+#endif
+        float th = (pan + 1.0f) * 0.7853982f;
         /* at the top: each oscillator up to 12 / 15 cents off (and a few more per note and in its drift) (a voice's two beat against each other), the filter up
          * to 0.6 octave, resonance 40 %, the envelopes' times 55 %, the level 3 dB, the waves' width and shape, how
          * hard the filter's input is driven: an old poly whose voices were each calibrated a different year */
@@ -353,6 +383,16 @@ void eng_patch(const uint8_t *p)
         CV->ccut = a * 0.6f * V_CUT[i] + s * S_COL[i] * (1.0f / 12.0f);   /* octaves */
         CV->cres = 1.0f + 0.4f * a * V_RES[i];
         CV->camp = 1.0f + 0.35f * a * V_AMP[i];                           /* about +-3 dB */
+#ifdef P67_PLUGIN
+        {   /* VCM: the voice's card on top (0 %: all exactly 0 / 1) */
+            const swtd_vcm_card_t *k = &vcm_c[i];
+            tf *= k->env; td *= k->env; tr *= k->env;
+            CV->c1 += k->cents; CV->c2 += k->cents;
+            CV->ccut += k->cutoff;
+            CV->cres *= 1.0f + 2.0f * k->reso;
+            CV->camp *= k->level;
+        }
+#endif
         CV->cpw = 0.12f * a * V_PW[i];
         CV->cshape = 0.10f * a * V_SHP[i];
         CV->cpw2 = 0.10f * a * V_PW[NVOICE - 1 - i];
@@ -360,12 +400,12 @@ void eng_patch(const uint8_t *p)
         CV->cdrive = 1.4f * (1.0f + 0.45f * a * V_DEC[i]);
         /* the envelopes: an RC's curve. Attack aims past the top (1.3) and stops at 1; decay and release fall to
          * where they go; the times are where a decay is down 40 dB */
-        v->ka_f = k_of(env_seconds(p[P_FA]) * tf * 0.6824f);
-        v->kd_f = k_of(env_seconds(p[P_FD]) * td * 0.2171f);
-        v->kr_f = k_of(env_seconds(p[P_FR]) * tr * 0.2171f);
-        v->ka_a = k_of(env_seconds(p[P_AA]) * tf * 0.6824f);
-        v->kd_a = k_of(env_seconds(p[P_AD]) * td * 0.2171f);
-        v->kr_a = k_of(env_seconds(p[P_AR]) * tr * 0.2171f);
+        v->ka_f = k_of(ENV_A(p[P_FA]) * tf);
+        v->kd_f = k_of(ENV_D(p[P_FD]) * td);
+        v->kr_f = k_of(ENV_R(p[P_FR]) * tr);
+        v->ka_a = k_of(ENV_A(p[P_AA]) * tf);
+        v->kd_a = k_of(ENV_D(p[P_AD]) * td);
+        v->kr_a = k_of(ENV_R(p[P_AR]) * tr);
         CV->gl = fm_cosf(th);
         CV->gr = fm_sinf(th);
         CV->far = pan < 0.0f ? 1u : 0u;   /* the side away from it hears it a little later */
@@ -937,7 +977,7 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
                 v->dr1 = v->dr2 = 0.0f;
             }
             v->pitch += (v->target - v->pitch) * P.glide_k;
-            p = v->pitch + PQ_BEND * P.bend;
+            p = v->pitch + PQ_BEND * P.bend + (v->id >= 0 && v->id < 128 ? id_bend[v->id] : 0.0f);
             /* AFTERTOUCH: the key's pressure (or the channel's), smoothed, to where it goes */
             v->press += (ri_maxf(v->ptgt, chan_press) - v->press) * (v->gate || v->sus ? P.at_k : P.at_kr);
             pp = v->press * PQ.at_amt;
@@ -1005,7 +1045,12 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
             /* this chunk's coefficients (where they are to be at its end) ... */
             {
                 float tk = blk_res[c] * v->cres, tg, tG, tig, tG4, tgh, tkh, ta1, tc, inv = 1.0f / (float)CH;
+#ifdef P67_PLUGIN
+                tc = 1.0f + tk * 0.55f;   /* most of the bass the resonance takes, back: a Prophet-6 at full RESONANCE
+                                           * loses 3-4 dB of it (measured), not 7 */
+#else
                 tc = 1.0f + tk * 0.32f;   /* some of the bass the resonance takes, back (not all: a Prophet's) */
+#endif
 #if defined P67_PLUGIN && defined LADDER_OTA
                 /* (the stages' saturation holds a self-oscillating filter a little low, as on an uncalibrated
                  * analogue one: calibrated, as the Prophet-6 is, from where it starts to sing to the top) */
@@ -1420,7 +1465,13 @@ static void lfo_block(uint32_t n)
         if (!lfo_fast[k])                /* (just turned fast: the CV starts where the LFO is) */
             lfo_cv[k][0] = lfo_cv[k][1] = lfo_now[k];
         lfo_fast[k] = 1;
+        /* (the noise: white, as the Prophet-6's: the CV's poles opened up to 9 kHz, so it is a hiss on the cutoff
+         * and the pitch, not a gurgle) */
+#ifdef P67_PLUGIN
+        a = 1.0f - fm_expf(-6.2831853f * (P.lfo_noise && k == 0 ? fm_minf(9000.0f, 0.2f * SR) : 1600.0f) / SR);
+#else
         a = 1.0f - fm_expf(-6.2831853f * 1600.0f / SR);
+#endif
         b = 1.0f - a;
         /* white noise through the CV's two poles keeps a fraction of its power, a^4 (1 + b^2) / (1 - b^2)^3: made
          * up, so the noise moves the cutoff as far as a full-scale S+H would (rms 0.58), at any sample rate */
@@ -1706,9 +1757,24 @@ void eng_load(uint32_t *c1, uint32_t *c2, uint32_t *c1_peak, uint32_t *c2_peak)
 }
 
 /* -------------------------------------------------------------- the calls --- */
+#ifdef P67_PLUGIN
+void eng_vcm(float amount)
+{
+    amount = amount < 0.0f ? 0.0f : amount > 1.0f ? 1.0f : amount;
+    if (amount == vcm_amt) return;
+    vcm_amt = amount;
+    swtd_vcm_make(vcm_c, NVOICE, 1, swtd_vcm_seed("problem6"), amount);
+    if (vcm_havep) eng_patch(vcm_p);
+}
+#endif
+
 void eng_init(void)
 {
     int i;
+#ifdef P67_PLUGIN
+    vcm_amt = -1.0f;
+    eng_vcm(0.0f);
+#endif
     for (i = 0; i < NVOICE; i++) {
         V[i].id = -1;
         V[i].fade = 1.0f;
@@ -1735,6 +1801,7 @@ void eng_sustain(int on) { ev_put(EV_SUS, 0, on ? 1 : 0, 0.0f); }
 void eng_all_off(void) { ev_put(EV_ALLOFF, 0, 0, 0.0f); }
 void eng_panic(void) { ev_put(EV_PANIC, 0, 0, 0.0f); }
 void eng_bend(float v) { bend_v = v; }
+void eng_note_bend(int id, float semis) { if (id >= 0 && id < 128) id_bend[id] = semis; }
 void eng_mod(float v) { mod_v = v; }
 void eng_cutoff_cc(int v) { cc_cut = v; }
 #ifdef P67_PLUGIN

@@ -46,8 +46,15 @@ int envAmount(int v)
 /* the low-pass: the Prophet-6's 0..164 about 30 Hz .. 15 kHz, to ours (20 Hz * 1000^(v / 255), engine.c) */
 int lpCutoff(int v)
 {
-    double hz = 30.0 * std::pow(2.0, clamp(v, 0, 164) * (9.0 / 164.0));
-    return clamp(lround_(std::log2(hz / 20.0) * (255.0 / std::log2(1000.0))), 0, 255);
+    /* measured on a Prophet-6 (C0PYC4T, a saw at C2, RESONANCE 0): its place 0..100 % -> ours with the same sound.
+     * Open (as far as can be heard) from about 70 % */
+    static const double PC[] = {0, 6, 13, 19, 25, 31, 38, 44, 50, 56, 63, 69, 75, 100};
+    static const double US[] = {0, 16, 32, 56, 80, 104, 128, 144, 168, 184, 216, 232, 248, 255};
+    double pc = clamp(v, 0, 164) * (100.0 / 164.0);
+    int i = 0;
+    while (i < 12 && pc > PC[i + 1])
+        i++;
+    return clamp(lround_(US[i] + (pc - PC[i]) / (PC[i + 1] - PC[i]) * (US[i + 1] - US[i])), 0, 255);
 }
 /* the high-pass: gentle over most of its travel (about 40 Hz at 0, 240 Hz at 120, 1.1 kHz at 140, 20 kHz at the top);
  * ours 10 Hz .. 6 kHz over 0..127 (engine.c) */
@@ -282,4 +289,206 @@ std::vector<P6Program> p6ReadSysex(const uint8_t *d, size_t len)
         i = end;
     }
     return out;
+}
+
+bool p6FromRaw(const std::vector<uint8_t> &raw, P6Program &out)
+{
+    if (raw.size() < 127)
+        return false;
+    p6Convert(raw.data(), raw.size(), out);
+    return true;
+}
+
+namespace {
+/* the bytes the way out may set, and their ranges (the Prophet-6's NRPN table): the others stay as they came */
+struct Range { int b, lo, hi; };
+const Range RANGES[] = {
+    {0, 0, 60},
+    {11, 0, 1},
+    {7, 0, 127},
+    {3, 0, 254},
+    {5, 0, 255},
+    {1, 0, 60},
+    {2, 0, 254},
+    {8, 0, 127},
+    {4, 0, 254},
+    {6, 0, 255},
+    {13, 0, 1},
+    {12, 0, 1},
+    {9, 0, 127},
+    {16, 0, 1},
+    {14, 0, 127},
+    {17, 0, 24},
+    {10, 0, 127},
+    {18, 0, 127},
+    {19, 0, 164},
+    {20, 0, 255},
+    {21, 0, 2},
+    {22, 0, 1},
+    {23, 0, 164},
+    {24, 0, 255},
+    {25, 0, 2},
+    {26, 0, 1},
+    {27, 0, 127},
+    {28, 0, 127},
+    {58, 0, 127},
+    {36, 0, 127},
+    {38, 0, 127},
+    {40, 0, 127},
+    {42, 0, 127},
+    {43, 0, 1},
+    {29, 0, 254},
+    {35, 0, 127},
+    {37, 0, 127},
+    {39, 0, 127},
+    {41, 0, 127},
+    {30, 0, 254},
+    {59, 0, 254},
+    {63, 0, 255},
+    {62, 0, 4},
+    {61, 0, 1},
+    {64, 0, 1},
+    {65, 0, 1},
+    {66, 0, 1},
+    {69, 0, 1},
+    {67, 0, 1},
+    {68, 0, 1},
+    {70, 0, 254},
+    {71, 0, 1},
+    {72, 0, 1},
+    {73, 0, 1},
+    {75, 0, 1},
+    {74, 0, 1},
+    {76, 0, 1},
+    {44, 0, 5},
+    {48, 0, 127},
+    {50, 0, 255},
+    {52, 0, 127},
+    {54, 0, 1},
+    {45, 0, 9},
+    {49, 0, 127},
+    {51, 0, 255},
+    {53, 0, 127},
+    {55, 0, 1},
+    {46, 0, 1},
+    {77, 0, 254},
+    {78, 0, 254},
+    {79, 0, 1},
+    {80, 0, 1},
+    {81, 0, 1},
+    {82, 0, 1},
+    {83, 0, 1},
+    {84, 0, 1}};
+
+/* how far a sound read back is from the one wanted (the plugin's own extras count too) */
+int distance(const P6Program &a, const P6Program &b)
+{
+    int d = 0;
+    for (int i = 0; i < NPARAM; i++)
+        d += std::abs((int)a.p[i] - (int)b.p[i]);
+    return d + std::abs(a.hpKt - b.hpKt) * 8 + (a.fenvVel != b.fenvVel ? 8 : 0);
+}
+
+/* which of PROBLEM 6's parameters each byte can move (found once, with every switch of the Prophet-6 on, so that
+ * nothing hides another: the effects on, every LFO and pressure destination, the volume up) */
+const std::vector<std::vector<int>> &influence()
+{
+    static const std::vector<std::vector<int>> inf = [] {
+        std::vector<std::vector<int>> r(P6_BYTES);
+        std::vector<uint8_t> ctx(P6_BYTES, 0);
+        ctx[B_VOLUME] = 127;
+        ctx[B_FX_ON] = 1;
+        ctx[B_FXA_TYPE] = FX_DDL;
+        ctx[B_FXB_TYPE] = FX_HALL;
+        ctx[B_GLIDE_ON] = 1;
+        ctx[B_LFO_SYNC] = 1;
+        for (int b : {B_LFO_O1, B_LFO_PW, B_LFO_LP})
+            ctx[(size_t)b] = 1;
+        ctx[B_AT_LP] = 1;
+        ctx[B_AT_AMT] = 200;
+        for (int b : {B_PM_FREQ, B_PM_LP})
+            ctx[(size_t)b] = 1;
+        P6Program ref, t;
+        p6Convert(ctx.data(), ctx.size(), ref);
+        for (int b = 0; b < B_NAME; b++) {
+            std::vector<bool> moved(NPARAM + 3, false);
+            for (int v : {0, 1, 2, 3, 5, 9, 40, 64, 100, 127, 128, 160, 200, 254, 255}) {
+                auto c = ctx;
+                c[(size_t)b] = (uint8_t)v;
+                p6Convert(c.data(), c.size(), t);
+                for (int i = 0; i < NPARAM; i++)
+                    if (t.p[i] != ref.p[i])
+                        moved[(size_t)i] = true;
+                if (t.hpKt != ref.hpKt) moved[NPARAM] = true;
+                if (t.fenvVel != ref.fenvVel) moved[NPARAM + 1] = true;
+                if (t.hpVel != ref.hpVel) moved[NPARAM + 2] = true;
+            }
+            for (int i = 0; i < NPARAM + 3; i++)
+                if (moved[(size_t)i])
+                    r[(size_t)b].push_back(i);
+        }
+        return r;
+    }();
+    return inf;
+}
+
+bool differsAt(const P6Program &a, const P6Program &b, int i)
+{
+    if (i < NPARAM) return a.p[i] != b.p[i];
+    if (i == NPARAM) return a.hpKt != b.hpKt;
+    if (i == NPARAM + 1) return a.fenvVel != b.fenvVel;
+    return false;   /* (the high-pass's velocity: the Prophet-6's one switch, read as fenvVel) */
+}
+} // namespace
+
+std::vector<uint8_t> p6ToRaw(const P6Program &want, const std::vector<uint8_t> &base)
+{
+    std::vector<uint8_t> raw(P6_BYTES, 0);
+    std::copy(base.begin(), base.begin() + (long)std::min(base.size(), (size_t)P6_BYTES), raw.begin());
+    P6Program now, t;
+    p6Convert(raw.data(), raw.size(), now);
+    /* the name, when it is another */
+    if (now.name != want.name)
+        for (int i = 0; i < NAME_CHARS; i++) {
+        char c = i < (int)want.name.size() ? want.name[(size_t)i] : ' ';
+            raw[(size_t)(B_NAME + i)] = (uint8_t)(c >= 32 && c < 127 ? c : ' ');
+        }
+    const auto &inf = influence();
+    p6Convert(raw.data(), raw.size(), now);
+    /* two rounds: a byte set in the first can change what another one means (the volume under the mixer's levels) */
+    for (int round = 0; round < 2; round++) {
+        int d = distance(now, want);
+        if (d == 0)
+            break;
+        for (const Range &r : RANGES) {
+            const int b = r.b;
+            bool needed = false;
+            for (int i : inf[(size_t)b])
+                if (differsAt(now, want, i)) {
+                    needed = true;
+                    break;
+                }
+            if (!needed)
+                continue;
+            const uint8_t was = raw[(size_t)b];
+            int best = was, bestD = d;
+            for (int v = r.lo; v <= r.hi; v++) {
+                if (v == was)
+                    continue;
+                raw[(size_t)b] = (uint8_t)v;
+                p6Convert(raw.data(), raw.size(), t);
+                int dv = distance(t, want);
+                if (dv < bestD) {
+                    bestD = dv;
+                    best = v;
+                }
+            }
+            raw[(size_t)b] = (uint8_t)best;
+            if (best != was) {
+                p6Convert(raw.data(), raw.size(), now);
+                d = bestD;
+            }
+        }
+    }
+    return raw;
 }

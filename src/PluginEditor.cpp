@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
+#include <map>
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
@@ -76,26 +78,39 @@ private:
     bool down = false;
 };
 
-/* ---------------------------------------------------------- the program buttons, TENS SELECT --- */
+/* ------------------------------------------------- the program buttons, BANK and TENS (as the Prophet-6) ---
+ * A key alone: the ones, loaded at once (the bank and tens kept). BANK or TENS clicked (the original holds them;
+ * a mouse can't hold one and press another), its light blinks: the next key sets the hundreds (d00) or the tens
+ * (the bank's d0) and loads. Clicked again: off */
 class ProgButton : public juce::Component
 {
 public:
     ProgButton(Prophet67Panel &p, int digit) : panel(p), digit(digit) { setRepaintsOnMouseActivity(true); }
+    int target() const
+    {
+        int cur = panel.tens * 10;
+        return panel.armed == 1 ? digit * 100 : panel.armed == 2 ? cur / 100 * 100 + digit * 10 : cur + digit;
+    }
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat();
         auto lg = r.removeFromBottom(14.0f);
         int prog = panel.tens * 10 + digit;
-        bool on = panel.proc.getCurrentProgram() == prog, there = prog < panel.proc.programCount();
+        bool on = !panel.armed && panel.proc.getCurrentProgram() == prog, there = target() < panel.proc.programCount();
         drawKeycap(g, r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f), on, true, down, isMouseOver() && there);
         drawLegend(g, juce::String(digit), lg, 11.0f);
     }
     void mouseDown(const juce::MouseEvent &) override
     {
-        int prog = panel.tens * 10 + digit;
+        int prog = target();
         down = true;
-        if (prog < panel.proc.programCount())
+        if (panel.armed && prog >= panel.proc.programCount())
+            prog = panel.proc.programCount() - 1;   /* (beyond the last: the last) */
+        panel.armed = 0;
+        if (prog < panel.proc.programCount()) {
+            panel.tens = prog / 10;
             panel.proc.setCurrentProgram(prog);
+        }
         panel.repaint();
     }
     void mouseUp(const juce::MouseEvent &) override
@@ -110,22 +125,22 @@ private:
     bool down = false;
 };
 
-class TensButton : public juce::Component
+class SelectButton : public juce::Component   /* BANK (1) or TENS (2) */
 {
 public:
-    explicit TensButton(Prophet67Panel &p) : panel(p) { setRepaintsOnMouseActivity(true); }
+    SelectButton(Prophet67Panel &p, int kind) : panel(p), kind(kind) { setRepaintsOnMouseActivity(true); }
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat();
-        drawLegend(g, "TENS", r.removeFromTop(14.0f));
-        auto lg = r.removeFromBottom(14.0f);
-        drawKeycap(g, r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f), false, false, down, isMouseOver());
-        drawLegend(g, "SELECT", lg);
+        drawLegend(g, kind == 1 ? "BANK" : "TENS", r.removeFromTop(14.0f));
+        r.removeFromBottom(14.0f);
+        bool lit = panel.armed == kind && (juce::Time::getMillisecondCounter() / 250) % 2 == 0;
+        drawKeycap(g, r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f), lit, true, down, isMouseOver());
     }
     void mouseDown(const juce::MouseEvent &) override
     {
         down = true;
-        panel.tens = (panel.tens + 1) % ((panel.proc.programCount() + 9) / 10);
+        panel.armed = panel.armed == kind ? 0 : kind;
         panel.repaint();
     }
     void mouseUp(const juce::MouseEvent &) override
@@ -136,6 +151,7 @@ public:
 
 private:
     Prophet67Panel &panel;
+    int kind;
     bool down = false;
 };
 
@@ -154,7 +170,7 @@ public:
     void mouseDown(const juce::MouseEvent &) override
     {
         down = true;
-        panel.proc.setCurrentProgram(NPRESETS - 1);   /* (the factory's last: INIT) */
+        panel.proc.setCurrentProgram(0);   /* (the INIT PATCH) */
         panel.repaint();
     }
     void mouseUp(const juce::MouseEvent &) override
@@ -240,12 +256,8 @@ public:
             drawLegend(g, "WRITE", lg);
             return;
         }
-        if (p67::rendered) {             /* (PROBLEM 6's own: a black key like the others, an amber bar on its face) */
-            auto k = r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f);
-            drawKeycap(g, k, false, false, down, isMouseOver(), true);
-            auto kk = k.translated(0.0f, down ? 1.2f : 0.0f);
-            g.setColour(col::accent);
-            g.fillRoundedRectangle(Rectangle<float>(kk.getWidth() * 0.5f, 3.0f).withCentre({kk.getCentreX(), kk.getY() + kk.getHeight() * 0.3f}), 1.0f);
+        if (p67::rendered) {             /* (the classic: WRITE a red stepped key, its LED in it) */
+            drawStepKey(g, r.withSizeKeepingCentre(44.0f, r.getHeight() - 6.0f), Colour(0xffc8281a), false, true, down, isMouseOver());
             drawLegend(g, "WRITE", lg);
             return;
         }
@@ -322,6 +334,38 @@ private:
 
 /* ------------------------------------------------------------- LIGHT and GRAPHICS HQ's buttons --- */
 /* PROBLEM 6's own: a button whose body is rendered with the panel, its legend printed under it */
+/* the look's switch: a small flat key, its label the look it goes to */
+class LookSwitch : public juce::Component
+{
+public:
+    explicit LookSwitch(std::function<void()> press) : onPress(std::move(press)) { setRepaintsOnMouseActivity(true); }
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        auto r = getLocalBounds().toFloat().reduced(1.0f);
+        const String t = "SKIN";
+        if (lcd::active) {
+            lcd::outline(g, r, 1.3f, true, 3.0f);
+            lcd::text(g, t, r.reduced(4.0f, 3.0f), 1.15f);
+            return;
+        }
+        g.setColour(Colour(0xff1e1f22).brighter(isMouseOver() ? 0.12f : 0.0f));
+        g.fillRoundedRectangle(r, 3.0f);
+        g.setColour(Colour(0xff3a3b3f));
+        g.drawRoundedRectangle(r, 3.0f, 1.0f);
+        g.setColour(Colour(0xffe6e6e6));
+        g.setFont(Font(FontOptions(12.0f, Font::bold)));
+        g.drawText(t, r, Justification::centred, false);
+    }
+    void mouseUp(const juce::MouseEvent &e) override
+    {
+        if (!e.mods.isPopupMenu() && getLocalBounds().contains(e.getPosition()) && onPress)
+            juce::MessageManager::callAsync([f = onPress] { f(); });
+    }
+private:
+    std::function<void()> onPress;
+};
+
 class LookButton : public juce::Component
 {
 public:
@@ -503,8 +547,8 @@ const juce::Rectangle<int> LIGHT_AT(1152, 601, 62, 36), HQ_AT(1314, 601, 76, 36)
 Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
 {
     p67::printScale = 1.35f;             /* (the desktop panel's print: larger, readable at the window's usual size) */
-    lcd::active = true;                  /* PROBLEM 6's look on the desktop: the car stereo's LCD (ui/Lcd.h); its parts draw */
-    p67::rendered = false;               /* themselves, as segments (the MPC skin's renderer, mpc/skin/, makes no panel) */
+    lcd::active = winsize::setting("PROBLEM-6", "og", 0.0) < 0.5;   /* PROBLEM 6's look on the desktop: the car stereo's LCD (ui/Lcd.h); its parts draw */
+    p67::rendered = !lcd::active;        /* themselves, as segments (the MPC skin's renderer, mpc/skin/, makes no panel) */
     lcd::dark = winsize::setting("PROBLEM-6", "lcdDark", 1.0) > 0.5;   /* (the LCD's mode and colour, as last left) */
     lcd::colour = juce::jlimit(0, 2, (int)winsize::setting("PROBLEM-6", "lcdColour", 1.0));
     /* the graphics and the light as they were left (any instance) */
@@ -526,9 +570,13 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     build();
     /* PHONE: the phone remote's QR code, under the swtdr34mz badge */
     makePhone();
+    /* HW LINK: its window over the editor, opened from the program menu (the button itself is not shown) */
+    hwLink = proc.hw.makeButton("HW LINK");
+    addChildComponent(*hwLink);
+    hwLink->setBounds(1394, 588, 98, 24);
     /* PROBLEM 6's own: LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower
      * computers) */
-    if (lcd::active) {                   /* the LCD's: MODE (LIGHT / DARK) and COLOR (three each), kept for every instance */
+    {                                    /* the LCD's: MODE (LIGHT / DARK) and COLOR (three each), kept for every instance */
         auto keep = [] { winsize::remember("PROBLEM-6", {{"lcdDark", lcd::dark ? 1.0 : 0.0}, {"lcdColour", (double)lcd::colour}}); };
         auto *mb = new LookButton(lcd::dark ? "DARK" : "LIGHT", nullptr, [] { return lcd::dark; });
         mb->setPress([this, mb, keep] {
@@ -539,8 +587,9 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
             redrawPanel();
         });
         controls.add(mb);
-        addAndMakeVisible(mb);
+        addChildComponent(mb);
         mb->setBounds(LIGHT_AT);
+        lcdButtons.push_back(mb);
         auto *cb = new LookButton(juce::String("COLOR ") + lcd::colourName(lcd::dark, lcd::colour), nullptr, [] { return false; });
         cb->setPress([this, cb, keep] {
             lcd::colour = (lcd::colour + 1) % 3;
@@ -550,13 +599,16 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
         });
         cb->setLabel([] { return juce::String("COLOR ") + lcd::colourName(lcd::dark, lcd::colour); });
         controls.add(cb);
-        addAndMakeVisible(cb);
+        addChildComponent(cb);
         cb->setBounds(HQ_AT);
-    } else {
+        lcdButtons.push_back(cb);
+    }
+    {                                    /* OG's: LIGHT (the lamp) and GRAPHICS HQ */
         auto *lb = new LookButton("LIGHT", [this] { openLight(); }, [] { return false; });
         controls.add(lb);
-        addAndMakeVisible(lb);
+        addChildComponent(lb);
         lb->setBounds(LIGHT_AT);
+        ogButtons.push_back(lb);
         lightButton = lb;
         auto *gb = new LookButton("GRAPHICS HQ", [this] {
             bool hq = !rvart::isHQ();
@@ -566,9 +618,17 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
             redrawPanel();
         }, [] { return rvart::isHQ(); });
         controls.add(gb);
-        addAndMakeVisible(gb);
+        addChildComponent(gb);
         gb->setBounds(HQ_AT);
+        ogButtons.push_back(gb);
     }
+    {                                    /* SKIN, under PHONE: the list of looks (the LCD's six, the classic last) */
+        auto *sw = new LookSwitch([this] { skinMenu(); });
+        controls.add(sw);
+        addAndMakeVisible(sw);
+        sw->setBounds(1394, 617, 98, 20);
+    }
+    setLook(!lcd::active);
     selectFx(fx);
     startTimerHz(15);
 }
@@ -584,8 +644,69 @@ void Prophet67Panel::makePhone()
                                        juce::Font(juce::FontOptions(14.0f)));
     else
         phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
-    phone->setBounds(1394, 588, 98, 26);
+    phone->setBounds(1394, 588, 98, 24);
     addAndMakeVisible(*phone);
+}
+
+/* SKIN: the looks in a list - the LCD in its light and dark colours, the classic panel last */
+void Prophet67Panel::skinMenu()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader("SKIN");
+    for (int d = 0; d < 2; d++)
+        for (int c = 0; c < 3; c++)
+            m.addItem(1 + d * 3 + c, juce::String("LCD ") + (d ? "DARK " : "LIGHT ") + lcd::colourName(d == 1, c), true,
+                      lcd::active && lcd::dark == (d == 1) && lcd::colour == c);
+    m.addSeparator();
+    m.addItem(7, "OG", true, !lcd::active);
+    m.addSeparator();
+    m.addItem(900000, "MPE", true, proc.mpeOn.load());
+    juce::Component::SafePointer<Prophet67Panel> self(this);
+    {   /* VCM: each voice its own small, fixed character, as on an instrument built from voice cards */
+        juce::PopupMenu vm;
+        const float vcur = proc.apvts.getRawParameterValue("vcm")->load();
+        for (int k = 0; k <= 4; k++)
+            vm.addItem(900100 + k, k == 0 ? juce::String("OFF") : juce::String(k * 25) + " %", true, std::abs(vcur - (float)(k * 25)) < 12.5f);
+        m.addSubMenu("VCM (each voice its own character)", vm);
+    }
+    m.showMenuAsync(juce::PopupMenu::Options().withMinimumWidth(180), [self](int r) {
+        if (!self || r <= 0)
+            return;
+        if (r >= 900100 && r <= 900104) {
+            if (auto *vp = self->proc.apvts.getParameter("vcm")) vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25)));
+            return;
+        }
+        if (r == 900000) {
+            self->proc.mpeOn = !self->proc.mpeOn.load();
+            return;
+        }
+        if (r == 7) {
+            self->setLook(true);
+            return;
+        }
+        lcd::dark = r > 3;
+        lcd::colour = (r - 1) % 3;
+        winsize::remember("PROBLEM-6", {{"lcdDark", lcd::dark ? 1.0 : 0.0}, {"lcdColour", (double)lcd::colour}});
+        if (!self->lcdButtons.empty())
+            if (auto *mb = dynamic_cast<LookButton *>(self->lcdButtons[0]))
+                mb->label = lcd::dark ? "DARK" : "LIGHT";
+        self->setLook(false);
+    });
+}
+
+/* the look: OG, the classic panel (rendered knobs and keys, LIGHT, GRAPHICS HQ), or the car stereo's LCD (MODE, COLOR);
+ * kept for every instance */
+void Prophet67Panel::setLook(bool og)
+{
+    lcd::active = !og;
+    p67::rendered = og;
+    winsize::remember("PROBLEM-6", {{"og", og ? 1.0 : 0.0}});
+    for (auto *c : lcdButtons) c->setVisible(!og);
+    for (auto *c : ogButtons) c->setVisible(og);
+    rvart::releaseRendered();
+    makePhone();
+    redrawPanel();
+    for (auto *c : getChildren()) c->repaint();
 }
 
 Prophet67Panel::~Prophet67Panel()
@@ -722,7 +843,7 @@ void Prophet67Panel::build()
 
     const int ENV_W = 306;               /* both envelopes: the same width, their knobs one above the other */
 
-    /* ---- row 1: MASTER VOL, EFFECTS, CLOCK, ARPEGGIATOR, VINTAGE & VOICE SPREAD, DISTORT ---- */
+    /* ---- row 1: MASTER VOL, EFFECTS, CLOCK, ARPEGGIATOR, SLOP & VOICE SPREAD, DISTORT ---- */
     row(22, {
         {nullptr, {Item{60, [&](int x, int y) { add(new Knob(s, "volume", "MASTER VOL", this), {x, y + 22, 60, 80}); }}}},
         {"EFFECTS", {Item{106, [&](int x, int y) { add(new FxSelect(*this), {x, y + 22, 106, 82}); }},
@@ -743,7 +864,7 @@ void Prophet67Panel::build()
         {"ARPEGGIATOR", {B("arp_on", "ON/OFF"), GK("arp_rate", "VALUE"), L("arp_rate", {"1/8", "1/8 T", "1/16", "1/16 T", "1/32"}, 46),
                          GK("arp_oct", "OCTAVES"), L("arp_oct", {"1", "2", "3", "4"}, 26), GK("arp_mode", "MODE"),
                          L("arp_mode", {"Up", "Down", "Up/Down", "Random", "Played"}, 58), GK("arp_gate", "GATE")}},
-        {"VINTAGE & VOICE SPREAD", {wideKnob(P_VINTAGE, "VINTAGE", 64), wideKnob(P_SPREAD, "VOICE SPREAD", 72)}},
+        {"SLOP & VOICE SPREAD", {wideKnob(P_VINTAGE, "SLOP", 64), wideKnob(P_SPREAD, "VOICE SPREAD", 72)}},
         {"DISTORT", {K(P_DIST, "AMOUNT")}},
     });
 
@@ -809,17 +930,20 @@ void Prophet67Panel::build()
     add(new Knob(s, P(P_BEND), "BEND RANGE", this), {268, 538, 64, 80});
     auto *prog = new SegDisplay(3, [this] { return juce::String(proc.getCurrentProgram()).paddedLeft('0', 3); });
     prog->onClick = [this] { presetMenu(); };
-    add(prog, {342, 546, 112, 52});
-    add(new TensButton(*this), {462, 528, 52, 94});
+    add(prog, {342, 546, 108, 52});
+    selButtons[0] = add(new SelectButton(*this, 1), {458, 528, 48, 94});
+    selButtons[1] = add(new SelectButton(*this, 2), {506, 528, 48, 94});
     for (int d = 0; d < 10; d++)
-        progButtons.add(add(new ProgButton(*this, d), {530 + 50 * d, 540, 50, 80}));
-    add(new InitKey(*this), {1034, 540, 50, 80});
+        progButtons.add(add(new ProgButton(*this, d), {556 + 48 * d, 540, 48, 80}));
+    add(new InitKey(*this), {1036, 540, 48, 80});
     auto *name = new SegDisplay(12, [this] {
+        if (auto r = readout(); r.isNotEmpty())
+            return r;
         auto n = proc.getProgramName(proc.getCurrentProgram()).toUpperCase();
         return shownEdited ? n.paddedRight(' ', 12).substring(0, 12) + "." : n;
     }, true);
     name->onClick = [this] { presetMenu(); };
-    add(new WriteKey(*this), {1090, 540, 50, 80});
+    add(new WriteKey(*this), {1088, 540, 48, 80});
     nameDisplay = add(name, {1150, 546, 230, 52});
     add(new StepKey(*this, -1), {1222, 601, 40, 33});
     add(new StepKey(*this, 1), {1268, 601, 40, 33});
@@ -832,7 +956,10 @@ void Prophet67Panel::selectFx(int f)
     fxShown = nullptr;
     for (auto &[c, ef] : fxControls)
         c->setVisible(ef == f);
-    repaint(juce::Rectangle<int>(X0, 400, X1 - X0, 124));
+    if (p67::rendered)                   /* (the OG skin: its knobs' bodies and scales are in the panel's picture) */
+        redrawPanel();
+    else
+        repaint(juce::Rectangle<int>(X0, 400, X1 - X0, 124));
 }
 
 juce::String Prophet67Panel::fxValueText() const
@@ -915,7 +1042,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
             drawPanelFace(g, glass, 0);
             for (auto &sec : sections)
                 paintSection(g, sec);
-            drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 112.0f, 14.0f));
+            drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 108.0f, 14.0f));
             drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
             drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
             /* the glass's inner shadow at its edges */
@@ -930,9 +1057,9 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
     drawPanelFace(g, panel, 9000);
     rvart::lampFalloff(g, panel);
 
-    /* the end cheeks: PROBLEM 6's own, dark anodised aluminium (no wood) */
-    drawMetalCheek(g, all.withWidth(40.0f), false, 1);
-    drawMetalCheek(g, all.withLeft((float)W - 40.0f), true, 2);
+    /* the end cheeks: oiled walnut */
+    drawWoodCheek(g, all.withWidth(40.0f), false, 1);
+    drawWoodCheek(g, all.withLeft((float)W - 40.0f), true, 2);
     for (float x : {40.0f, (float)W - 40.0f}) {
         bool left = x < 100.0f;
         g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), x, 0.0f, Colours::transparentBlack, x + (left ? 12.0f : -12.0f), 0.0f, false));
@@ -943,7 +1070,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
         paintSection(g, s);
 
     /* the strip's legends */
-    drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 112.0f, 14.0f));
+    drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 108.0f, 14.0f));
     drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
 
     /* the maker's tag, where a badge would be */
@@ -961,8 +1088,8 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
                     played.push_back(kn->getBounds().toFloat().getTopLeft() + kn->cap().getCentre());
             }
         }
-    rvart::wear(g, panel, 1.0f, played, keepOut);
-    rvart::lampReflection(g, panel, 1.0f);
+    rvart::wear(g, panel, 1.0f / juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), played, keepOut);   /* (its dust as fine as the screen) */
+    /* (the powder coat is matte: no broken mirror of the lamp in it, only its fall-off) */
     /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
      * lights and presses drawn by themselves on top */
     int seed = 1;
@@ -973,7 +1100,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
         if (auto *kn = dynamic_cast<Knob *>(c)) {
             auto rp = kn->getRotaryParameters();
             drawKnobScale(g, kn->dial() + o, rp.startAngleRadians, rp.endAngleRadians, (bool)kn->getProperties()["bipolar"]);
-            rvart::knobBody(g, kn->cap() + o, seed++, rvart::BLACK);
+            rvart::knobBody(g, kn->cap() + o, 1 + kn->getX() * 7 + kn->getY() * 131, rvart::BLACK);   /* (its seed: its line's too) */
         } else if (auto *b = dynamic_cast<p67::Button *>(c)) {
             auto cp = b->cap();
             if (!cp.isEmpty())
@@ -1091,10 +1218,35 @@ void Prophet67Panel::paintOverChildren(juce::Graphics &g)
 }
 
 /* ------------------------------------------------------------------------------- the rest --- */
+juce::String Prophet67Panel::readout() const
+{
+    if (!shown || juce::Time::getMillisecondCounter() - shownAt > READOUT_MS)
+        return {};
+    auto id = shown->getParameterID();
+    int i = id.startsWithChar('p') && id.substring(1).containsOnly("0123456789") ? id.substring(1).getIntValue() : -1;
+    if (i < 0 || i >= NPARAM)
+        return {};
+    int v = (int)std::lround(proc.apvts.getRawParameterValue(id)->load());
+    auto val = (PARAMS[i].kind == PK_CHOICE ? shown->getCurrentValueAsText() : Prophet67Processor::valueText(i, v)).toUpperCase();
+    static const std::map<int, const char *> SHORT = {
+        {P_VINTAGE, "SLOP"}, {P_O1_FREQ, "OSC1"}, {P_O2_FREQ, "OSC2"}, {P_O2_FINE, "OSC2 FINE"},
+        {P_FA, "FLT A"}, {P_FD, "FLT D"}, {P_FS, "FLT S"}, {P_FR, "FLT R"},
+        {P_AA, "AMP A"}, {P_AD, "AMP D"}, {P_AS, "AMP S"}, {P_AR, "AMP R"},
+        {P_LFO_RATE, "LFO1"}, {P_L2_RATE, "LFO2"}, {P_RESO, "RESO"}, {P_SPREAD, "SPREAD"}};
+    auto sh = SHORT.find(i);
+    auto nm = juce::String(sh != SHORT.end() ? sh->second : PARAMS[i].name).toUpperCase();
+    int room = 12 - val.length() - 1;
+    return room < 1 ? val.substring(0, 12) : nm.substring(0, room).trimEnd() + " " + val;
+}
+
 void Prophet67Panel::touched(juce::RangedAudioParameter &p)
 {
-    shown = &p;
-    shownAt = juce::Time::getMillisecondCounter();
+    if (!fromWatch) {                    /* turned on the panel: its value in the name display for a moment */
+        shown = &p;
+        shownAt = juce::Time::getMillisecondCounter();
+        if (nameDisplay)
+            nameDisplay->repaint();
+    }
     for (auto &[c, ef] : fxControls)
         if (auto *kn = dynamic_cast<Knob *>(c); kn && &kn->param == &p) {
             fxShown = &p;
@@ -1107,7 +1259,20 @@ void Prophet67Panel::touched(juce::RangedAudioParameter &p)
 
 void Prophet67Panel::timerCallback()
 {
-    if (int i = watch.poll(proc); i >= 0) if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i])) touched(*rp);
+    if (int i = watch.poll(proc); i >= 0) if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i])) {
+        fromWatch = true;
+        touched(*rp);
+        fromWatch = false;
+    }
+    if (armed)                           /* (BANK or TENS blinking) */
+        for (auto *b : selButtons)
+            if (b)
+                b->repaint();
+    if (shown && juce::Time::getMillisecondCounter() - shownAt > READOUT_MS) {
+        shown = nullptr;
+        if (nameDisplay)
+            nameDisplay->repaint();
+    }
     if (++tick % 3 == 0) {
         bool e = false;
         int prog = proc.getCurrentProgram();
@@ -1139,27 +1304,22 @@ void Prophet67Panel::presetMenu()
     auto item = [this](juce::PopupMenu &menu, int i) {
         menu.addItem(i + 1, juce::String(i).paddedLeft('0', 3) + "   " + proc.getProgramName(i), true, i == proc.getCurrentProgram());
     };
-    m.addSectionHeader("FACTORY");
-    for (int i = 0; i < NPRESETS; i++)
+    m.addSectionHeader("FACTORY");               /* the INIT PATCH and the three SIGNATURE sounds */
+    for (int i = 0; i < Prophet67Processor::NFACTORY; i++)
         item(m, i);
-    m.addSectionHeader("SOUND LIBRARY");        /* the VST's own 50, by kind */
-    for (int g = 0; g < NVST_GROUPS; g++) {
-        juce::PopupMenu sub;
-        int end = g + 1 < NVST_GROUPS ? VST_GROUPS[g + 1].first : NVST_PRESETS;
-        bool here = false;
-        for (int k = VST_GROUPS[g].first; k < end; k++) {
-            item(sub, NPRESETS + k);
-            here |= proc.getCurrentProgram() == NPRESETS + k;
-        }
-        m.addSubMenu(VST_GROUPS[g].name, sub, true, nullptr, here);
-    }
     m.addSectionHeader("YOUR PROGRAMS");
-    bool own = false;
+    std::vector<int> ownIdx;   /* WRITE's, by their subfolder (Bass, Pads ...) */
+    std::vector<juce::String> ownCat;
+    int ownCur = -1;
     for (int i = Prophet67Processor::NFACTORY; i < proc.programCount(); i++)
         if (proc.userPresets[(size_t)(i - Prophet67Processor::NFACTORY)].p6 < 0) {
-            item(m, i);
-            own = true;
+            if (i == proc.getCurrentProgram())
+                ownCur = (int)ownIdx.size();
+            ownIdx.push_back(i);
+            ownCat.push_back(proc.userCategories[(size_t)(i - Prophet67Processor::NFACTORY)]);
         }
+    bool own = !ownIdx.empty();
+    swtd::presets::addGrouped(m, ownCat, ownCur, [&](juce::PopupMenu &t, int k) { item(t, ownIdx[(size_t)k]); });
     if (!own)
         m.addItem(-1, "(WRITE keeps the sound as a program of your own)", false, false);
     /* LOAD P6 SYSEX's: by the Prophet-6's banks, numbered as on it */
@@ -1183,6 +1343,7 @@ void Prophet67Panel::presetMenu()
     }
     m.addSeparator();
     m.addItem(LOAD_P6, "LOAD P6 SYSEX...");
+    m.addItem(HW_LINK, "HW LINK: YOUR PROPHET-6...");
     juce::Component::SafePointer<Prophet67Panel> self(this);
     auto area = nameDisplay ? nameDisplay->getScreenBounds() : getScreenBounds();
     m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(area).withMinimumWidth(240), [self](int r) {
@@ -1190,6 +1351,8 @@ void Prophet67Panel::presetMenu()
             return;
         if (r == LOAD_P6)
             self->loadP6();
+        else if (r == HW_LINK && self->hwLink)
+            self->proc.hw.showPanel(*self->hwLink);
         else if (r > 0) {
             self->proc.setCurrentProgram(r - 1);
             self->repaint();
@@ -1209,10 +1372,26 @@ void Prophet67Panel::loadP6()
         if (f == juce::File())
             return;
         int n = self->proc.importP6(f);
-        juce::String msg = n > 0 ? juce::String(n) + " Prophet-6 programs are now in the program menu, under P6 LIBRARY.\n\n"
-                                       "They are kept in Documents/PROBLEM 6/Presets/P6 LIBRARY, as programs of your own."
-                                 : juce::String("No Prophet-6 programs were found in this file.");
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "LOAD P6 SYSEX", msg);
+        auto folder = Prophet67Processor::p6Folder();
+        if (n <= 0) {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "LOAD P6 SYSEX",
+                                                   "No Prophet-6 programs could be read from this file or written to\n" + folder.getFullPathName());
+            return;
+        }
+        /* straight to the first one, so it is on the display and under the keys at once */
+        auto &proc = self->proc;
+        for (int i = Prophet67Processor::NFACTORY; i < proc.programCount(); i++)
+            if (proc.userPresets[(size_t)(i - Prophet67Processor::NFACTORY)].p6 == proc.lastImportedP6) {
+                proc.setCurrentProgram(i);
+                break;
+            }
+        juce::String msg = (n == 1 ? juce::String("1 Prophet-6 program is") : juce::String(n) + " Prophet-6 programs are")
+                         + " now loaded and in the program menu, under P6 LIBRARY.\n\nThe files are in:\n" + folder.getFullPathName();
+        juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, "LOAD P6 SYSEX", msg, "OK", "OPEN FOLDER", nullptr,
+                                           juce::ModalCallbackFunction::create([folder](int r) {
+                                               if (r == 0)
+                                                   folder.revealToUser();
+                                           }));
         self->repaint();
     });
 }
@@ -1233,6 +1412,7 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
     float s = juce::jlimit(0.5f, 1.6f, std::abs(kept - 0.82f) < 1e-4f ? (float)winsize::last("PROBLEM-6", 0.82) : kept);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    help.withManual(kManual, juce::String::fromUTF8("PROBLEM 6"));
     addAndMakeVisible(help);
     help.place(0.9645f, 0.94f, 0.014f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
@@ -1242,10 +1422,27 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
         if (auto *k = dynamic_cast<p67::Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<p67::ParamView *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<LookButton *>(&c)) f = k->tip();
         return f;
     });
+    if (welcome::pending("PROBLEM-6")) {
+        welcome::Card::Info wi;
+        wi.plugin = "PROBLEM-6";
+        wi.title = "PROBLEM 6";
+        wi.glow = p67::col::redLed;
+        for (int i = 1; i < Prophet67Processor::NFACTORY && i <= 3; i++)
+            { juce::String n(Prophet67Processor::factoryPatch(i).name, (size_t)strnlen(Prophet67Processor::factoryPatch(i).name, NAME_LEN)); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<Prophet67Editor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 void Prophet67Editor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     help.place(0.9645f, 0.94f, 0.014f);
     float s = (float)getWidth() / (float)Prophet67Panel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
