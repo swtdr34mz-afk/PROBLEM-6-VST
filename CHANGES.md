@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.9.11
 - Fix: the Windows version opens and draws correctly under Wine on Linux (newer JUCE that knows Wine: no blank window, no garbled panel). (Thanks andreagosto for the detailed report!)
 
 ## 1.9.10
