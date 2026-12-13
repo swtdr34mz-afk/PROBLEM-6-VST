@@ -18,7 +18,7 @@ if(P67_JUCE_DIR)
     add_subdirectory(${P67_JUCE_DIR} juce)
 else()
     include(FetchContent)
-    FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.9 GIT_SHALLOW TRUE)
+    FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.15 GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(juce)
 endif()
 
