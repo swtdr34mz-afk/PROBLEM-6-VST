@@ -125,7 +125,12 @@ typedef struct {
     float s1, s2, s3, s4;                /* the ladder */
     float h1, h2;                        /* the high-pass */
     float dr1, dr2, dt1, dt2;            /* VINTAGE's drift, now and where it heads (cents) */
+#ifdef P67_PLUGIN
+    uint32_t dr_n;                       /* chunks until a new heading */
+    float dv1, dv2, dw1, dw2;            /* (the plugin's slow drift: now and where it heads, -1..1) */
+#else
     uint16_t dr_n;                       /* chunks until a new heading */
+#endif
     uint32_t seed, age;
     /* a voice taken while it sounds: it fades out in STEAL samples, then plays this */
     int16_t pid;
@@ -189,6 +194,86 @@ static float lvl_out;
 static uint8_t duck_on;
 #ifdef P67_PLUGIN
 static float dcb_x[2], dcb_y[2];
+#ifdef P67_PLUGIN
+/* taken over from OBERBUERGERMEISTER (12.12.2026), the analogue craft (each synth keeps its own filter and voice):
+ * the mixer run hot and a little lopsided (even harmonics), and an output stage that never distorts a chord: a little
+ * weight under 120 Hz, a guard against shrill highs (only when the part over 6 kHz alone is loud), and a limiter that
+ * rides the gain (down in 0.8 ms, up over 150 ms) instead of shaping the wave - never past -3 dBFS */
+INL float ob_softT(float x)
+{
+    float x2;
+    if (x > 3.0f)
+        return 1.0f;
+    if (x < -3.0f)
+        return -1.0f;
+    x2 = x * x;
+    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+}
+INL float ob_knee(float x, float t, float c)
+{
+    float a = x < 0.0f ? -x : x, r, y;
+    if (a <= t)
+        return x;
+    r = c - t;
+    y = t + r * ob_softT((a - t) / r);
+    return x < 0.0f ? -y : y;
+}
+INL float ob_hot(float in)
+{
+    float hot = in * 1.12f;
+    return 1.5f * ob_softT((hot + 0.05f * hot * hot) * (1.0f / 1.5f));
+}
+static float ob_sr, ob_warmK, ob_hfK, ob_limK, ob_limA, ob_warm[2], ob_hfLP[2][3], ob_hfE, ob_limG = 1.0f;
+static void ob_out_reset(void)
+{
+    int c, k;
+    ob_warm[0] = ob_warm[1] = ob_hfE = 0.0f;
+    for (c = 0; c < 2; c++)
+        for (k = 0; k < 3; k++)
+            ob_hfLP[c][k] = 0.0f;
+    ob_limG = 1.0f;
+}
+static void ob_out(float *pl, float *pr)
+{
+    float lr[2], lo[2], hl, hr, a, cut, pk, want;
+    int c, k;
+    if (ob_sr != SR) {
+        ob_sr = SR;
+        ob_warmK = 1.0f - fm_expf(-6.2831853f * 120.0f / SR);
+        ob_hfK = 1.0f - fm_expf(-6.2831853f * 6000.0f / SR);
+        ob_limK = 1.0f - fm_expf(-1.0f / (0.15f * SR));
+        ob_limA = 1.0f - fm_expf(-1.0f / (0.0008f * SR));
+        ob_out_reset();
+    }
+    lr[0] = *pl;
+    lr[1] = *pr;
+    for (c = 0; c < 2; c++) {
+        ob_warm[c] = flush_dn(ob_warm[c] + (lr[c] - ob_warm[c]) * ob_warmK);
+        lr[c] = ob_knee(lr[c] + 0.22f * ob_warm[c], 0.9f, 1.3f);
+        lo[c] = lr[c];
+        for (k = 0; k < 3; k++) {
+            ob_hfLP[c][k] = flush_dn(ob_hfLP[c][k] + (lo[c] - ob_hfLP[c][k]) * ob_hfK);
+            lo[c] = ob_hfLP[c][k];
+        }
+    }
+    hl = lr[0] - lo[0];
+    hr = lr[1] - lo[1];
+    a = fm_maxf(fm_fabsf(hl), fm_fabsf(hr));
+    ob_hfE = a > ob_hfE ? ob_hfE + (a - ob_hfE) * 0.02f : flush_dn(ob_hfE * 0.9995f);
+    cut = fm_clampf((ob_hfE - 0.25f) * 2.5f, 0.0f, 0.85f);
+    lr[0] -= cut * hl;
+    lr[1] -= cut * hr;
+    pk = fm_maxf(fm_fabsf(lr[0]), fm_fabsf(lr[1]));
+    want = pk > 0.62f ? 0.62f / pk : 1.0f;
+    ob_limG += (want - ob_limG) * (want < ob_limG ? ob_limA : ob_limK);
+    *pl = ob_knee(lr[0] * ob_limG, 0.67f, 0.708f);
+    *pr = ob_knee(lr[1] * ob_limG, 0.67f, 0.708f);
+    if (!(*pl == *pl) || !(*pr == *pr)) {   /* (a broken number: silence, the stage from the start) */
+        *pl = *pr = 0.0f;
+        ob_out_reset();
+    }
+}
+#endif
 static uint8_t q_eco;                    /* (eng_quality) */
 #endif
 static float duck_g = 1.0f, gain_s;
@@ -928,6 +1013,9 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
     /* what is tuned per sample or per chunk at 44.1 kHz, at the rate now: the steal's fade (4.5 ms), the drift's
      * glide, the noise's level in the audible band (white noise at a higher rate spreads its power wider) */
     const float steal_d = 1.0f / (STEAL * SRS), drift_k = k_sr(0.0016f);
+#ifdef P67_PLUGIN
+    const float drift_slow_k = k_sr(1.5e-4f);   /* (the drift followed over about 1.2 s) */
+#endif
     const float noise_g = SRS == 1.0f ? 1.0f : fm_sqrtf(SRS);
 #ifdef P67_PLUGIN
     const int lp_os = SR < 70000.0f && !q_eco ? 2 : 1;   /* the low-pass's rate: twice, below 70 kHz (unless ECO) */
@@ -964,6 +1052,24 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
             (void)o2_used;
 #endif
             /* VINTAGE's drift: a slow wander, a new heading now and then */
+#ifdef P67_PLUGIN
+            /* (as on OBERBUERGERMEISTER: a new heading every 1.5 to 4 s, followed over about a second - never a
+             * jitter, two oscillators jittering together wobble - and a trace of it always there, 0.4 cents, as in any
+             * analogue VCO; VINTAGE widens it) */
+            {
+                float wd = 0.4f + 10.0f * P.vint;
+                if (v->dr_n == 0) {
+                    v->dw1 = rnd_f(&v->seed);
+                    v->dw2 = rnd_f(&v->seed);
+                    v->dr_n = (uint32_t)((float)(8270u + (rnd_u(&v->seed) & 16383u) * 13780u / 16383u) * SRS);   /* 1.5 .. 4 s */
+                }
+                v->dr_n--;
+                v->dv1 += (v->dw1 - v->dv1) * drift_slow_k;
+                v->dv2 += (v->dw2 - v->dv2) * drift_slow_k;
+                v->dr1 = v->dv1 * wd;
+                v->dr2 = v->dv2 * wd;
+            }
+#else
             if (P.vint > 0.0f) {
                 if (v->dr_n == 0) {
                     v->dt1 = rnd_f(&v->seed) * 10.0f * P.vint;
@@ -976,6 +1082,7 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
             } else {
                 v->dr1 = v->dr2 = 0.0f;
             }
+#endif
             v->pitch += (v->target - v->pitch) * P.glide_k;
             p = v->pitch + PQ_BEND * P.bend + (v->id >= 0 && v->id < 128 ? id_bend[v->id] : 0.0f);
             /* AFTERTOUCH: the key's pressure (or the channel's), smoothed, to where it goes */
@@ -1277,13 +1384,17 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
 #ifdef P67_PLUGIN
                     if (lp_os == 2) {
                         float e0 = hb_ap4(x, v->ou0, HB_A0), e1 = hb_ap4(x, v->ou1, HB_A1), z0, z1;
-                        z0 = ladder(v, e0, qG, qig, qG4, kres, drv, idrv);
-                        z1 = ladder(v, e1, qG, qig, qG4, kres, drv, idrv);
+                        /* (the mixer runs hot, a little lopsided - the analogue weight - here at the filter's
+                         * rate, so its harmonics never fold back) */
+                        z0 = ladder(v, ob_hot(e0), qG, qig, qG4, kres, drv, idrv);
+                        z1 = ladder(v, ob_hot(e1), qG, qig, qG4, kres, drv, idrv);
                         y4 = 0.5f * (hb_ap4(z0, v->od0, HB_A0) + hb_ap4(v->odp, v->od1, HB_A1));
                         v->odp = z1;
                     } else
-#endif
+                        y4 = ladder(v, ob_hot(x), qG, qig, qG4, kres, drv, idrv);
+#else
                         y4 = ladder(v, x, qG, qig, qG4, kres, drv, idrv);
+#endif
                 }
 #ifdef P67_PLUGIN
                 out = y4 * comp * ae * v->gout * ltr * 0.9f;
@@ -1703,6 +1814,10 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
             dcb_y[1] = r = flush_dn(yr);
         }
 #endif
+#ifdef P67_PLUGIN
+        ob_out(&l, &r);                  /* (warmth, high guard, a limiter: a chord comes out quieter, never distorted) */
+        (void)a;
+#else
         /* the output: soft above -3 dB, never over */
         a = fm_fabsf(l);
         if (a > 0.7f)
@@ -1710,6 +1825,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
         a = fm_fabsf(r);
         if (a > 0.7f)
             r = (r > 0.0f ? 1.0f : -1.0f) * (0.7f + 0.3f * fm_tanhf((a - 0.7f) * 3.3333f));
+#endif
         lvl = fm_maxf(lvl, fm_fabsf(l) + fm_fabsf(r));
         gain_s += (gain - gain_s) * kg;
         duck_g += ((duck_on ? 0.0f : 1.0f) - duck_g) * kduck;
