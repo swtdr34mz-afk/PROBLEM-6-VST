@@ -1342,57 +1342,18 @@ void Prophet67Panel::presetMenu()
                                  + juce::String(b * 100 + 99) + ")", bank[b], true, nullptr, bankHere[b]);
     }
     m.addSeparator();
-    m.addItem(LOAD_P6, "LOAD P6 SYSEX...");
     m.addItem(HW_LINK, "HW LINK: YOUR PROPHET-6...");
     juce::Component::SafePointer<Prophet67Panel> self(this);
     auto area = nameDisplay ? nameDisplay->getScreenBounds() : getScreenBounds();
     m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(area).withMinimumWidth(240), [self](int r) {
         if (!self)
             return;
-        if (r == LOAD_P6)
-            self->loadP6();
-        else if (r == HW_LINK && self->hwLink)
+        if (r == HW_LINK && self->hwLink)
             self->proc.hw.showPanel(*self->hwLink);
         else if (r > 0) {
             self->proc.setCurrentProgram(r - 1);
             self->repaint();
         }
-    });
-}
-
-void Prophet67Panel::loadP6()
-{
-    chooser = std::make_unique<juce::FileChooser>("LOAD P6 SYSEX: a Prophet-6 program file",
-                                                  juce::File::getSpecialLocation(juce::File::userHomeDirectory), "*.syx");
-    juce::Component::SafePointer<Prophet67Panel> self(this);
-    chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [self](const juce::FileChooser &fc) {
-        if (!self)
-            return;
-        auto f = fc.getResult();
-        if (f == juce::File())
-            return;
-        int n = self->proc.importP6(f);
-        auto folder = Prophet67Processor::p6Folder();
-        if (n <= 0) {
-            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "LOAD P6 SYSEX",
-                                                   "No Prophet-6 programs could be read from this file or written to\n" + folder.getFullPathName());
-            return;
-        }
-        /* straight to the first one, so it is on the display and under the keys at once */
-        auto &proc = self->proc;
-        for (int i = Prophet67Processor::NFACTORY; i < proc.programCount(); i++)
-            if (proc.userPresets[(size_t)(i - Prophet67Processor::NFACTORY)].p6 == proc.lastImportedP6) {
-                proc.setCurrentProgram(i);
-                break;
-            }
-        juce::String msg = (n == 1 ? juce::String("1 Prophet-6 program is") : juce::String(n) + " Prophet-6 programs are")
-                         + " now loaded and in the program menu, under P6 LIBRARY.\n\nThe files are in:\n" + folder.getFullPathName();
-        juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, "LOAD P6 SYSEX", msg, "OK", "OPEN FOLDER", nullptr,
-                                           juce::ModalCallbackFunction::create([folder](int r) {
-                                               if (r == 0)
-                                                   folder.revealToUser();
-                                           }));
-        self->repaint();
     });
 }
 
