@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- MIDI Learn in the plugin itself: right click on a control, "MIDI Learn", move a knob on your controller - works in every DAW (Ableton too) and the Standalone; "Forget MIDI" removes it; saved with the project <!-- no-announce -->
 
 ## 1.9.11
 - Fix: the Windows version opens and draws correctly under Wine on Linux (newer JUCE that knows Wine: no blank window, no garbled panel). (Thanks andreagosto for the detailed report!)

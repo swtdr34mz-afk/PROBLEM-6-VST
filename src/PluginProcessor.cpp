@@ -397,6 +397,9 @@ void Prophet67Processor::readGlobals()
 
 void Prophet67Processor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, mpeOn && m.getChannel() >= 2))
+        return;
     const int ch = m.getChannel();
     /* MPE switches itself on: the controller's MPE message (RPN 6 on channel 1), or notes held on two member
        channels (2..16) at once */
@@ -576,6 +579,7 @@ void Prophet67Processor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
     state.setProperty("uiPage", uiPage.load(), nullptr);
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     copyXmlToBinary(*xml, destData);
 }
@@ -589,6 +593,7 @@ void Prophet67Processor::setStateInformation(const void *data, int sizeInBytes)
         uiScale = (float)(double)state.getProperty("uiScale", 0.82);
         uiPage = (int)state.getProperty("uiPage", 0);
         mpeOn = (bool)state.getProperty("mpe", false);
+        midiLearn.load(state, *this);
         apvts.replaceState(state);
     }
 }

@@ -8,14 +8,17 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "P67Engine.h"
+#include "SwtdMidiLearn.h"
 #include "KeySplit.h"
 #include "vst_presets.h"
 #include "SwtdRemote.h"
 #include "SwtdHw.h"
 
-class Prophet67Processor : public juce::AudioProcessor
+class Prophet67Processor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     Prophet67Processor();
     ~Prophet67Processor() override = default;
 

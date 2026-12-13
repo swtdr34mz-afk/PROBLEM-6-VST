@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROPHET 67) */
 #include "Controls.h"
+#include "SwtdMidiLearn.h"
 #include "Render.h"
 #include "Lcd.h"
 
@@ -13,10 +14,7 @@ static bool hostMenu(juce::Component &c, juce::RangedAudioParameter &p, const ju
 {
     if (!e.mods.isPopupMenu())
         return false;
-    if (auto *ed = c.findParentComponentOfClass<juce::AudioProcessorEditor>())
-        if (auto *host = ed->getHostContext())
-            if (auto menu = host->getContextMenuForParameter(&p))
-                menu->showNativeMenu(ed->getMouseXYRelative());
+    swtd::MidiLearn::showMenuFor(c, &p);   /* MIDI Learn / Forget MIDI, then the host's menu */
     return true;                         /* (a right-click never changes the value) */
 }
 
