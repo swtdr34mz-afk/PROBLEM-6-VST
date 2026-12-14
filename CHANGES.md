@@ -7,7 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-[minor]
+
+## 1.10.0
 - New look: the OG panel is now the default (the LCD skins stay in the SKIN menu), darker powder coat, knobs with a turned aluminium cap like the original, clearer buttons, smoother display glass, a little more dust.
 
 ## 1.9.20
