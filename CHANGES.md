@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fixed: turning a knob at large DAW buffer sizes (1024–2048) could click in the delay and the reverb tails; the moves are now spread smoothly over the buffer.
 
 ## 1.10.1
 - Fixed: crackle in the SPACE reverb when it gets loud (e.g. turning up OSC 2 with SPACE on).
