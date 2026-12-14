@@ -31,7 +31,7 @@ public:
     {
         auto lg = getLocalBounds().toFloat().removeFromLeft((float)BW).removeFromBottom(14.0f);
         if (p67::rendered)               /* (its body is in the panel's picture) */
-            drawButtonLight(g, cap(), false, down, isMouseOver());
+            drawButtonLight(g, cap(), false, down, isMouseOver(), getPosition().toFloat());
         else
             drawButton(g, cap(), false, down, isMouseOver());
         drawLegend(g, "SELECT", lg);
@@ -381,7 +381,7 @@ public:
     {
         if (labelOf)
             label = labelOf();
-        drawButtonLight(g, cap(), isOn(), down, isMouseOver());
+        drawButtonLight(g, cap(), isOn(), down, isMouseOver(), getPosition().toFloat());
         drawLegend(g, label, getLocalBounds().toFloat().removeFromBottom(15.0f), 9.0f);
     }
     void mouseDown(const juce::MouseEvent &e) override
@@ -540,14 +540,14 @@ private:
 };
 
 /* LIGHT's and GRAPHICS HQ's place (their legends under them) */
-const juce::Rectangle<int> LIGHT_AT(1152, 601, 62, 36), HQ_AT(1314, 601, 76, 36);   /* (beside PREV and NEXT) */
+const juce::Rectangle<int> LIGHT_AT(1150, 603, 56, 36), HQ_AT(1310, 603, 70, 36);   /* (beside PREV and NEXT) */
 } // namespace
 
 /* =============================================================================== the panel === */
 Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
 {
     p67::printScale = 1.35f;             /* (the desktop panel's print: larger, readable at the window's usual size) */
-    lcd::active = winsize::setting("PROBLEM-6", "og", 0.0) < 0.5;   /* PROBLEM 6's look on the desktop: the car stereo's LCD (ui/Lcd.h); its parts draw */
+    lcd::active = winsize::setting("PROBLEM-6", "og", 1.0) < 0.5;   /* (the OG look first, since 1.10) */   /* PROBLEM 6's look on the desktop: the car stereo's LCD (ui/Lcd.h); its parts draw */
     p67::rendered = !lcd::active;        /* themselves, as segments (the MPC skin's renderer, mpc/skin/, makes no panel) */
     lcd::dark = winsize::setting("PROBLEM-6", "lcdDark", 1.0) > 0.5;   /* (the LCD's mode and colour, as last left) */
     lcd::colour = juce::jlimit(0, 2, (int)winsize::setting("PROBLEM-6", "lcdColour", 1.0));
@@ -573,7 +573,7 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     /* HW LINK: its window over the editor, opened from the program menu (the button itself is not shown) */
     hwLink = proc.hw.makeButton("HW LINK");
     addChildComponent(*hwLink);
-    hwLink->setBounds(1394, 588, 98, 24);
+    hwLink->setBounds(1398, 576, 108, 24);
     /* PROBLEM 6's own: LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower
      * computers) */
     {                                    /* the LCD's: MODE (LIGHT / DARK) and COLOR (three each), kept for every instance */
@@ -626,7 +626,7 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
         auto *sw = new LookSwitch([this] { skinMenu(); });
         controls.add(sw);
         addAndMakeVisible(sw);
-        sw->setBounds(1394, 617, 98, 20);
+        sw->setBounds(1401, 612, 102, 22);
     }
     setLook(!lcd::active);
     selectFx(fx);
@@ -644,7 +644,7 @@ void Prophet67Panel::makePhone()
                                        juce::Font(juce::FontOptions(14.0f)));
     else
         phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
-    phone->setBounds(1394, 588, 98, 24);
+    phone->setBounds(1401, 578, 102, 24);
     addAndMakeVisible(*phone);
 }
 
@@ -945,8 +945,8 @@ void Prophet67Panel::build()
     name->onClick = [this] { presetMenu(); };
     add(new WriteKey(*this), {1088, 540, 48, 80});
     nameDisplay = add(name, {1150, 546, 230, 52});
-    add(new StepKey(*this, -1), {1222, 601, 40, 33});
-    add(new StepKey(*this, 1), {1268, 601, 40, 33});
+    add(new StepKey(*this, -1), {1214, 604, 40, 33});
+    add(new StepKey(*this, 1), {1262, 604, 40, 33});
 }
 
 void Prophet67Panel::selectFx(int f)
@@ -1044,7 +1044,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
                 paintSection(g, sec);
             drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 108.0f, 14.0f));
             drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
-            drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
+            drawTag(g, Rectangle<float>(1396.0f, 538.0f, 112.0f, 30.0f));
             /* the glass's inner shadow at its edges */
             for (int i = 0; i < 8; i++) {
                 g.setColour(Colours::black.withAlpha(0.06f));
@@ -1074,15 +1074,16 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
     drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
 
     /* the maker's tag, where a badge would be */
-    drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
+    drawTag(g, Rectangle<float>(1396.0f, 538.0f, 112.0f, 30.0f));
 
     /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */
     std::vector<Rectangle<float>> keepOut;
     std::vector<Point<float>> played;
     for (auto *c : getChildren())
         if (c->isVisible()) {
-            keepOut.push_back(c->getBounds().toFloat());
-            if (auto *kn = dynamic_cast<Knob *>(c)) {
+            auto *knb = dynamic_cast<Knob *>(c);   /* (a knob keeps only its own foot clear: dust settles round it, on the print too) */
+            keepOut.push_back(knb ? knb->cap().expanded(knb->cap().getWidth() * 0.12f) + c->getBounds().toFloat().getTopLeft() : c->getBounds().toFloat());
+            if (auto *kn = knb) {
                 auto id = kn->param.getParameterID();
                 if (id.contains("cutoff") || id.contains("reso") || id.contains("env_amt") || id.contains("volume"))
                     played.push_back(kn->getBounds().toFloat().getTopLeft() + kn->cap().getCentre());

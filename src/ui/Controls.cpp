@@ -238,7 +238,7 @@ void Button::paint(juce::Graphics &g)
     }
     auto b = r.withSizeKeepingCentre(juce::jmin(r.getWidth() - 6.0f, 36.0f), juce::jmin(r.getHeight() - 4.0f, 19.0f));
     if (rendered)                        /* (its body is in the panel's picture) */
-        drawButtonLight(g, b, leds.isEmpty() && isOn(value), pressed, isMouseOver());
+        drawButtonLight(g, b, leds.isEmpty() && isOn(value), pressed, isMouseOver(), getPosition().toFloat());
     else
         drawButton(g, b, leds.isEmpty() && isOn(value), pressed, isMouseOver());
     if (!lg.isEmpty())

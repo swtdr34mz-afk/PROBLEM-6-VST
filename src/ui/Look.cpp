@@ -6,6 +6,171 @@
 #include "../SectionZoom.h"
 #include "BinaryData.h"
 
+/* ---- the powder coat and the lamp mirrored in it (from SAUNA / HOLYMOLY: pebbled satin coat, per-pixel glint) ---- */
+#include <thread>
+#include <map>
+namespace p67coat {
+namespace
+{
+static std::vector<float> coatHeight(float sc, juce::Random &rnd)
+{
+    using namespace juce;
+    const int T = 512;
+    std::vector<float> h((size_t)(T * T), 0.0f);
+    const float spacing = jmax(1.6f, 1.05f * sc);
+    const int n = (int)((float)T / spacing);
+    const float cell = (float)T / (float)n;
+    for (int gy = 0; gy < n; gy++)
+        for (int gx = 0; gx < n; gx++) {
+            float cx = ((float)gx + 0.2f + 0.6f * rnd.nextFloat()) * cell, cy = ((float)gy + 0.2f + 0.6f * rnd.nextFloat()) * cell;
+            float rad = cell * (0.42f + 0.18f * rnd.nextFloat()), amp = 0.7f + 0.5f * rnd.nextFloat();
+            int x0 = (int)std::floor(cx - rad * 1.8f), x1 = (int)std::ceil(cx + rad * 1.8f);
+            int y0 = (int)std::floor(cy - rad * 1.8f), y1 = (int)std::ceil(cy + rad * 1.8f);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++) {
+                    float dx = ((float)x - cx) / rad, dy = ((float)y - cy) / rad, e = dx * dx + dy * dy;
+                    if (e < 3.2f)
+                        h[(size_t)(((y % T + T) % T) * T + ((x % T + T) % T))] += amp * std::exp(-e);
+                }
+        }
+    return h;
+}
+
+static juce::Image makeCoat(float sc)
+{
+    using namespace juce;
+    const int T = 512;
+    Random rnd(7719);
+    auto h = coatHeight(sc, rnd);
+    Image im(Image::ARGB, T, T, true);
+    Image::BitmapData bd(im, Image::BitmapData::writeOnly);
+    const float LX = -0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
+    const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
+    const float soft = jlimit(0.55f, 1.0f, sc * 0.5f);   /* (at one pixel a unit the bumps are pixels: quieter) */
+    for (int y = 0; y < T; y++)
+        for (int x = 0; x < T; x++) {
+            float dx = h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)];
+            float dy = h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)];
+            float nx = -dx * k, ny = -dy * k, nl = std::sqrt(nx * nx + ny * ny + 1.0f);
+            float v = (nx * lx + ny * ly + lz) / nl - lz + (rnd.nextFloat() - 0.5f) * 0.05f;
+            /* (a fine satin coat: the grain felt more than seen - never a crinkle or a stone) */
+            Colour c = v > 0.0f ? Colour(0xffe8e6e0).withAlpha(soft * jmin(0.03f, v * 0.08f)) : Colours::black.withAlpha(soft * jmin(0.12f, -v * 0.22f));   /* (PROBLEM 6: finer, a satin felt more than seen) */
+            bd.setPixelColour(x, y, c);
+        }
+    return im;
+}
+
+/* the studio lamp mirrored in the powder coat, worked out per pixel of the sheet at the coat tile's own density (so
+ * every bump of the coat is the bump that catches it): the lamp a soft box up to the left, a little above the panel;
+ * the eye in front of it at a desk's distance. Each point mirrors the way between the two (its half vector); the
+ * coat's satin top blurs the box into a broad soft patch (a wide lobe), and inside it the crowns of the coat's bumps
+ * turned to that way catch more of it than the hollows - the structure shows in the light, as on a real coat.
+ * Dielectric: the reflection is the lamp's own white, not the coat's colour. Premultiplied white, over the coat */
+static juce::Image makeGlint(float tileSc, int W, int H)
+{
+    using namespace juce;
+    const int T = 512;
+    Random rnd(7719);
+    auto h = coatHeight(tileSc, rnd);
+    std::vector<float> nxs((size_t)(T * T)), nys((size_t)(T * T));
+    const float k = 0.9f;
+    for (int y = 0; y < T; y++)
+        for (int x = 0; x < T; x++) {
+            nxs[(size_t)(y * T + x)] = -(h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)]) * k;
+            nys[(size_t)(y * T + x)] = -(h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)]) * k;
+        }
+    Image im(Image::ARGB, W, H, true);
+    Image::BitmapData bd(im, Image::BitmapData::writeOnly);
+    const float Wf = (float)W, Hf = (float)H;
+    /* (the lamp: up left, a little in front, about half the sheet's width above it; the eye: in front, above the
+     *  middle, a panel's width and a half away - all in the sheet's own pixels) */
+    const float D = 1.5f * Wf, Ex = 0.5f * Wf, Ey = 0.5f * Hf + D * 0.36f, Ez = D;
+    /* (the lamp placed where the flat sheet mirrors it at the left side, by the logo: P mirrored about the sheet along
+     *  the eye's line, a third of the way to the eye's height) */
+    const float Px = 0.16f * Wf, Py = 0.28f * Hf, t = 0.36f;   /* (PROBLEM 6: the lamp upper left) */
+    const float Lx = Px - t * (Ex - Px), Ly = Py - t * (Ey - Py), Lz = t * Ez;
+    auto nrm3 = [](float &x, float &y, float &z) { float l = std::sqrt(x * x + y * y + z * z); x /= l; y /= l; z /= l; };
+    const int nThreads = jlimit(1, 8, (int)std::thread::hardware_concurrency());
+    std::vector<std::thread> th;
+    for (int t = 0; t < nThreads; t++)
+        th.emplace_back([&, t] {
+            for (int y = t; y < H; y += nThreads) {
+                for (int x = 0; x < W; x++) {
+                    float lx = Lx - x, ly = Ly - y, lz = Lz, vx = Ex - x, vy = Ey - y, vz = Ez;
+                    nrm3(lx, ly, lz); nrm3(vx, vy, vz);
+                    float hx = lx + vx, hy = ly + vy, hz = lz + vz;
+                    nrm3(hx, hy, hz);
+                    /* the satin top: a broad lobe round the flat sheet's mirror way */
+                    float macro = std::pow(jmax(0.0f, hz), 60.0f);
+                    if (macro < 0.004f) continue;
+                    /* the bumps: their own normals tilt the lobe; crowns towards the half vector brighter */
+                    size_t ti = (size_t)((y % T) * T + (x % T));
+                    float nx = nxs[ti], ny = nys[ti], nz = 1.0f;
+                    nrm3(nx, ny, nz);
+                    float nh = jmax(0.0f, nx * hx + ny * hy + nz * hz);
+                    float micro = std::pow(nh, 70.0f) / jmax(0.02f, std::pow(hz, 70.0f));   /* (relative to the flat: >1 on a crown) */
+                    float fres = 0.04f + 0.96f * std::pow(1.0f - jmax(0.0f, vz), 5.0f);
+                    float a = macro * (0.12f + 0.07f * jlimit(0.0f, 2.5f, micro)) * (0.8f + 4.0f * fres);
+                    a = jlimit(0.0f, 0.30f, a);
+                    if (a < 0.003f) continue;
+                    uint8 A = (uint8)(a * 255.0f);
+                    auto *p = bd.getPixelPointer(x, y);
+                    p[0] = (uint8)(A * 0.98f); p[1] = A; p[2] = A; p[3] = A;   /* (B, G, R, A: the lamp a hair warm) */
+                }
+            }
+        });
+    for (auto &t : th) t.join();
+    return im;
+}
+
+std::map<int, juce::Image> *coatCache = nullptr;
+std::map<juce::int64, juce::Image> *glintCache = nullptr;
+} // namespace
+
+static void coatSheet(juce::Graphics &g, juce::Rectangle<float> r, float sc, juce::Colour base, bool fill)
+{
+    using namespace juce;
+    if (coatCache == nullptr) coatCache = new std::map<int, Image>();
+    if (glintCache == nullptr) glintCache = new std::map<juce::int64, Image>();
+    if (fill) {
+    g.setColour(base);
+    g.fillRect(r);
+    }
+    Random rnd(1923);   /* the coat thicker and thinner in large soft patches */
+    for (int i = 0; i < (int)(r.getWidth() * r.getHeight() / 30000.0f); i++) {
+        float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight();
+        float s = 40.0f + rnd.nextFloat() * 180.0f;
+        Colour c = rnd.nextFloat() < 0.5f ? base.brighter(0.25f) : base.darker(0.35f);
+        ColourGradient cg(c.withAlpha(0.10f), x, y, c.withAlpha(0.0f), x + s, y, true);
+        g.setGradientFill(cg);
+        g.fillEllipse(x - s, y - s, s * 2.0f, s * 2.0f);
+    }
+    {
+        int key = jlimit(4, 32, (int)std::lround(sc * 4.0f));
+        auto it = coatCache->find(key);
+        if (it == coatCache->end())
+            it = coatCache->emplace(key, makeCoat((float)key / 4.0f)).first;
+        Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(r.toNearestInt());
+        float k = 4.0f / (float)key;
+        g.setFillType(FillType(it->second, AffineTransform::scale(k).translated(r.getX(), r.getY())));
+        g.fillRect(r);
+        const int W = (int)std::ceil(r.getWidth() / k), H = (int)std::ceil(r.getHeight() / k);
+        const juce::int64 gk = ((juce::int64)key << 40) | ((juce::int64)W << 20) | (juce::int64)H;
+        auto gi = glintCache->find(gk);
+        if (gi == glintCache->end()) {
+            glintCache->clear();
+            gi = glintCache->emplace(gk, makeGlint((float)key / 4.0f, W, H)).first;
+        }
+        g.drawImageTransformed(gi->second, AffineTransform::scale(k).translated(r.getX(), r.getY()));
+    }
+    /* the light across the sheet: brighter toward the lamp (upper right), falling away to the lower left */
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.05f), r.getX(), r.getY(), Colours::black.withAlpha(0.20f), r.getRight(), r.getBottom(), false));
+    g.fillRect(r);
+}
+
+} // namespace p67coat
+
 namespace p67
 {
 /* the fonts and the tag: plain pointers, made when first drawn and freed when the last editor closes (UiResources).
@@ -180,7 +345,7 @@ void Look::drawRotarySlider(juce::Graphics &g, int x, int y, int w, int h, float
 /* --------------------------------------------------------------------------- the pieces --- */
 /* over a rendered dark cap: lit, red glowing through its fine grid (brightest in the middle), the glow
  * spilling on the panel round it; pressed a hair darker; under the mouse a faint sheen */
-void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down, bool over)
+void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Point<float> at)
 {
     if (lcd::active) {                   /* the LCD: a frame, its inside filled when on */
         juce::ignoreUnused(down, over);
@@ -191,6 +356,41 @@ void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool 
     }
     using namespace juce;
     auto face = r.reduced(1.6f).translated(0.0f, down ? 0.5f : 0.0f);
+    if (rendered) {
+        /* the Prophet-6's: a black cap with a small frosted lens set in its middle; lit, only the lens glows (from
+         * inside: its middle near white, cyan towards its rim), a faint spill on the cap round it */
+        Graphics::ScopedSaveState jss(g);
+        g.addTransform(rvart::keyJitter(r, at));   /* (the lens sits where its key sits) */
+        auto top = face.withHeight(face.getHeight() * 0.88f);   /* (the key's top: buttonBody draws its front wall below) */
+        auto lens = top.reduced(top.getWidth() * 0.07f, top.getHeight() * 0.15f);   /* (the lens fills the top, a thin black rim round it) */
+        const float rr = jmin(2.0f, lens.getHeight() * 0.3f);
+        g.setColour(Colours::black.withAlpha(0.55f));               /* (its seat in the cap) */
+        g.fillRoundedRectangle(lens.expanded(1.0f), rr + 1.0f);
+        if (on) {
+            g.setGradientFill(ColourGradient(Colour(0xff00d8ff).withAlpha(0.22f), lens.getCentreX(), lens.getCentreY(), Colours::transparentBlack,
+                                             lens.getRight() + lens.getWidth() * 0.15f, lens.getCentreY(), true));
+            g.fillRoundedRectangle(face.reduced(1.0f), 2.0f);
+            ColourGradient lit(Colour(0xffe6feff), lens.getCentreX(), lens.getCentreY(), Colour(0xff0a8fb8), lens.getRight(), lens.getBottom(), true);
+            lit.addColour(0.35, Colour(0xff5ae8ff));
+            lit.addColour(0.7, Colour(0xff14c8f0));
+            g.setGradientFill(lit);
+            g.fillRoundedRectangle(lens, rr);
+        } else {
+            ColourGradient dk(Colour(0xff2c3236), lens.getCentreX(), lens.getY(), Colour(0xff0c0e10), lens.getCentreX(), lens.getBottom(), false);   /* (off: smoked glass, a shade lighter than the cap) */
+            g.setGradientFill(dk);
+            g.fillRoundedRectangle(lens, rr);
+        }
+        g.setColour(Colours::white.withAlpha(on ? 0.30f : 0.10f));   /* (the lens's glossy top edge) */
+        g.drawLine(lens.getX() + rr, lens.getY() + 0.8f, lens.getRight() - rr, lens.getY() + 0.8f, 0.8f);
+        if (down) {
+            g.setColour(Colours::black.withAlpha(0.18f));
+            g.fillRoundedRectangle(face, 1.8f);
+        } else if (over) {
+            g.setColour(Colours::white.withAlpha(0.04f));
+            g.fillRoundedRectangle(face, 1.8f);
+        }
+        return;
+    }
     if (on) {
         g.setGradientFill(ColourGradient((rendered ? Colour(0xff00d8ff) : Colour(0xffff2a10)).withAlpha(0.32f), r.getCentreX(), r.getCentreY(), Colours::transparentBlack,
                                          r.getRight() + r.getWidth() * 0.4f, r.getCentreY(), true));
@@ -252,10 +452,11 @@ void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int 
                 float late = std::exp(-std::pow((t - 0.78f) / 0.12f, 2.0f));             /* (the dark late wood of each ring) */
                 float figure = vn(u * 0.06f + 11.0f, v * 0.012f);                          /* (the figure: lighter and darker drifts) */
                 float fibre = (vn((u + warp) * 2.5f, v * 0.05f) - 0.5f) * 0.16f;
-                float pore = hsh((int)((u + warp) * 3.0f), (int)(v * 0.07f)) > 0.97f ? 0.84f : 1.0f;   /* (open pores: short dark dashes) */
+                float pq = hsh((int)((u + warp) * 3.4f), (int)(v * 0.16f));
+                float pore = pq > 0.88f ? 0.55f + 0.25f * (pq - 0.88f) / 0.12f : 1.0f;   /* (open pores: many short dark dashes, as on the photos' walnut) */
                 float swirl = vn(u * 0.035f + 4.0f, v * 0.0065f);
-                float k = (0.68f + 0.58f * figure) * (1.0f - 0.48f * late) * (1.0f - 0.35f * std::max(0.0f, swirl - 0.55f) * 2.2f) * (1.0f + fibre) * pore;
-                float rr = 0.225f * k, gg = 0.100f * k, bb = 0.046f * k;
+                float k = (0.74f + 0.46f * figure) * (1.0f - 0.24f * late) * (1.0f - 0.25f * std::max(0.0f, swirl - 0.55f) * 2.2f) * (1.0f + fibre * 1.4f) * pore;
+                float rr = 0.110f * k, gg = 0.058f * k, bb = 0.036f * k;   /* (the photos' walnut: a muted red-brown, not orange) */
                 /* oiled satin: a soft sheen down the middle; the inner edge rounded over, catching the lamp, then its shadow */
                 float sheen = 0.018f * std::exp(-std::pow((e - 0.55f) / 0.22f, 2.0f)) * (0.6f + 0.4f * vn(v * 0.01f, 5.0f));
                 float edge = e < 0.10f ? 0.55f + 4.5f * e : 1.0f;
@@ -419,8 +620,8 @@ void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base,
     using namespace juce;
     r = r.withSizeKeepingCentre(jmin(r.getWidth(), 37.0f), r.getHeight());      /* (the classic's: room between the keys) */
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    g.setColour(Colour(0xff050505));                                             /* the slot */
-    g.fillRoundedRectangle(r.expanded(2.2f, 2.0f).translated(0.0f, 0.6f), 2.0f);
+    g.setColour(Colour(0xff050505).withAlpha(0.75f));                            /* the slot: a thin dark gap round the key */
+    g.fillRoundedRectangle(r.expanded(0.9f, 0.9f).translated(0.0f, 0.4f), 1.6f);
     /* each key a moulded part of its own: sitting a hair aside or askew in its slot, its plastic a shade off */
     Random jr((int)(r.getX() * 13.0f) * 7919 + (int)(r.getY() * 7.0f) + 11);
     const float jx = (jr.nextFloat() - 0.5f) * 1.8f, jy = (jr.nextFloat() - 0.5f) * 1.2f, jang = (jr.nextFloat() - 0.5f) * 0.045f;
@@ -440,49 +641,10 @@ void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base,
         Path p; p.startNewSubPath(a); p.lineTo(b); p.lineTo(c); p.lineTo(d); p.closeSubPath();
         g.setColour(col); g.fillPath(p);
     };
-    const float fy0 = stepB, fy1 = y0 + h;
-    quad({x0, fy0}, {lx0, fy0}, {lx0, ly1}, {x0, fy1}, shade(1.04f));                 /* left slope: towards the lamp */
-    quad({lx1, fy0}, {x0 + w, fy0}, {x0 + w, fy1}, {lx1, ly1}, shade(0.80f));         /* right slope: away */
-    quad({x0, fy1}, {lx0, ly1}, {lx1, ly1}, {x0 + w, fy1}, shade(0.86f));             /* front slope */
-    g.setGradientFill(ColourGradient(shade(1.00f), 0.0f, fy0, shade(0.95f), 0.0f, ly1, false));
-    g.fillRect(Rectangle<float>(lx0, fy0, lx1 - lx0, ly1 - fy0));                      /* the landing */
-    g.setColour(shade(0.74f));                                                         /* the step's face, under the block */
-    g.fillRect(Rectangle<float>(x0, backB, w, stepB - backB));
-    g.setGradientFill(ColourGradient(shade(1.07f), 0.0f, y0, shade(1.0f), 0.0f, backB, false));
-    g.fillRoundedRectangle(Rectangle<float>(x0, y0, w, backB - y0 + 0.5f), 1.2f);       /* the back block's top */
-    /* the grain: the slopes moulded rough, the tops a fine matte */
-    {
-        Random rnd((int)(x0 * 31.0f + y0 * 17.0f));
-        const int n = (int)(w * h * 0.9f);
-        for (int i = 0; i < n; i++) {
-            float px = x0 + rnd.nextFloat() * w, py = y0 + rnd.nextFloat() * h;
-            bool slope = py > stepB && (px < lx0 || px > lx1 || py > ly1);
-            float a = (slope ? 0.10f + 0.10f * rnd.nextFloat() : 0.03f + 0.03f * rnd.nextFloat()) * (base.getBrightness() < 0.3f ? 0.35f : 1.0f);
-            g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(a));
-            g.fillRect(px, py, 1.0f / sc, 1.0f / sc);
-        }
-    }
-    if (grime > 0.15f) {                 /* (where the finger lands: a little grime, a shine worn in) */
-        auto pc = Point<float>(k.getCentreX() + (jr.nextFloat() - 0.5f) * w * 0.2f, (stepB + ly1) * 0.5f);
-        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.10f * grime), pc.x, pc.y, Colours::transparentBlack, pc.x + w * 0.35f, pc.y, true));
-        g.fillEllipse(Rectangle<float>(w * 0.7f, (ly1 - stepB) * 1.1f).withCentre(pc));
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.07f * grime), pc.x - 1.0f, pc.y - 1.0f, Colours::transparentWhite, pc.x + w * 0.2f, pc.y, true));
-        g.fillEllipse(Rectangle<float>(w * 0.4f, (ly1 - stepB) * 0.6f).withCentre(pc.translated(-1.0f, -1.0f)));
-    }
-    /* the edges: lit towards the lamp, dark away */
-    g.setColour(Colours::white.withAlpha(0.35f));
-    g.drawLine(x0 + 1.0f, y0 + 0.6f, x0 + w - 1.5f, y0 + 0.6f, 0.8f);                 /* back block's top edge */
-    g.drawLine(x0 + 0.6f, y0 + 1.0f, x0 + 0.6f, backB, 0.8f);
-    g.setColour(Colours::white.withAlpha(0.22f));
-    g.drawLine(lx0, fy0 + 0.4f, lx1, fy0 + 0.4f, 0.7f);                                /* landing's back edge */
-    g.drawLine(lx0, fy0, lx0, ly1, 0.6f);                                              /* its left fold */
-    g.setColour(Colours::black.withAlpha(0.22f));
-    g.drawLine(lx1, fy0, lx1, ly1, 0.6f);
-    g.drawLine(lx0, ly1, lx1, ly1, 0.6f);
-    g.setColour(Colours::black.withAlpha(0.55f));
-    g.drawRoundedRectangle(k, 1.2f, 0.8f);
+    juce::ignoreUnused(shade, quad, grime, stepB);
+    rvart::stepKeyBody(g, k, base, down, (int)(x0 * 3.0f + y0));   /* (the key itself: rendered, lit per pixel) */
     if (over && !down) {
-        g.setColour(Colours::white.withAlpha(0.05f));
+        g.setColour(Colours::white.withAlpha(0.04f));
         g.fillRoundedRectangle(k, 1.2f);
     }
     if (hasLed) {                        /* the LED: a red dome in its hole in the back block */
@@ -516,7 +678,7 @@ void drawKeycap(juce::Graphics &g, juce::Rectangle<float> r, bool led, bool hasL
     }
     using namespace juce;
     if (rendered) {                      /* the classic's stepped keys (grey, black; red for WRITE) */
-        drawStepKey(g, r, dark ? Colour(0xff1f2023) : Colour(0xffa4a5a8), led, hasLed, down, over);
+        drawStepKey(g, r, dark ? Colour(0xff1f2023) : Colour(0xff7c7e81), led, hasLed, down, over);   /* (the grey of the photos: a mid grey, not white) */
         return;
     }
     g.setColour(Colour(0xff050505));     /* the gap around it */
@@ -669,35 +831,34 @@ void drawSegGlass(juce::Graphics &g, juce::Rectangle<float> r)
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(r.toNearestInt());
     const float w = r.getWidth(), h = r.getHeight();
-    /* the window: a soft, slightly cool square of daylight, its frame's bars dark across it */
+    /* the window: daylight far out of focus, no edges - a soft cool glow, wider than tall */
     {
-        float wx = r.getX() + w * (0.55f + 0.3f * rnd.nextFloat()), wy = r.getY() - h * (0.2f + 0.3f * rnd.nextFloat());
-        float ww = jmax(h * 1.4f, w * 0.35f), wh = h * 1.1f;
-        Rectangle<float> win(wx - ww * 0.5f, wy, ww, wh);
-        for (int i = 6; i >= 1; i--) {               /* (out of focus: soft) */
-            g.setColour(Colour(0xffdfeaff).withAlpha(0.02f));
-            g.fillRoundedRectangle(win.expanded((float)i * h * 0.05f), h * 0.1f);
-        }
-        g.setColour(Colour(0xffe8f0ff).withAlpha(0.07f));
-        g.fillRect(win);
-        g.setColour(Colours::black.withAlpha(0.05f));
-        g.fillRect(win.withX(win.getCentreX() - 1.0f).withWidth(2.0f));
-        g.fillRect(win.withY(win.getCentreY() - 1.0f).withHeight(2.0f));
+        float wx = r.getX() + w * (0.55f + 0.3f * rnd.nextFloat()), wy = r.getY() + h * (0.05f + 0.15f * rnd.nextFloat());
+        float rx = jmax(h * 1.2f, w * 0.30f);
+        ColourGradient wg(Colour(0xffe8f0ff).withAlpha(0.11f), wx, wy, Colour(0xffe8f0ff).withAlpha(0.0f), wx + rx, wy, true);
+        wg.addColour(0.55, Colour(0xffe8f0ff).withAlpha(0.07f));
+        g.setGradientFill(wg);
+        g.fillEllipse(Rectangle<float>(rx * 2.0f, rx * 1.1f).withCentre({ wx, wy }));
     }
-    /* the lamp's sheen: a soft diagonal band */
+    /* the lamp: a broad, soft streak, slightly slanted, fading out at both sides and towards the foot */
     {
-        float bx = r.getX() + w * (0.1f + 0.3f * rnd.nextFloat()), bw = w * 0.18f;
+        float bx = r.getX() + w * (0.12f + 0.25f * rnd.nextFloat()), bw = jmax(h * 0.9f, w * 0.16f);
         Path band;
         band.startNewSubPath(bx, r.getBottom());
-        band.lineTo(bx + h * 0.9f, r.getY());
-        band.lineTo(bx + h * 0.9f + bw, r.getY());
+        band.lineTo(bx + h * 0.45f, r.getY());
+        band.lineTo(bx + h * 0.45f + bw, r.getY());
         band.lineTo(bx + bw, r.getBottom());
         band.closeSubPath();
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.0f), bx, 0.0f, Colours::white.withAlpha(0.0f), bx + bw + h, 0.0f, false));
-        ColourGradient bg(Colours::white.withAlpha(0.0f), bx, r.getY(), Colours::white.withAlpha(0.0f), bx + bw, r.getY(), false);
-        bg.addColour(0.5, Colours::white.withAlpha(0.11f));
+        ColourGradient bg(Colours::white.withAlpha(0.0f), bx, r.getY(), Colours::white.withAlpha(0.0f), bx + bw + h * 0.45f, r.getY(), false);
+        bg.addColour(0.30, Colours::white.withAlpha(0.02f));
+        bg.addColour(0.40, Colours::white.withAlpha(0.10f));
+        bg.addColour(0.50, Colours::white.withAlpha(0.13f));
+        bg.addColour(0.62, Colours::white.withAlpha(0.10f));
+        bg.addColour(0.72, Colours::white.withAlpha(0.02f));
         g.setGradientFill(bg);
         g.fillPath(band);
+        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), 0.0f, r.getY() + h * 0.4f, Colours::black.withAlpha(0.10f), 0.0f, r.getBottom(), false));
+        g.fillPath(band);   /* (fading to the foot: the band's lower end dims) */
     }
     /* the glass's top half a touch brighter (the room above), its lip lit, its foot in the bezel's shadow */
     g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.07f), 0.0f, r.getY(), Colours::transparentWhite, 0.0f, r.getY() + h * 0.5f, false));
@@ -712,8 +873,9 @@ void drawSegGlass(juce::Graphics &g, juce::Rectangle<float> r)
         g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.035f), c.x, c.y, Colours::transparentWhite, c.x + h * 0.6f, c.y, true));
         g.fillEllipse(Rectangle<float>(h * 1.3f, h * 0.9f).withCentre(c));
     }
-    for (int i = 0, n = (int)(w * h / 90.0f); i < n; i++) {
+    for (int i = 0, n = (int)(w * h / 400.0f); i < n; i++) {   /* (a little dust, mostly near the rim) */
         float x = r.getX() + rnd.nextFloat() * w, y = r.getY() + rnd.nextFloat() * h, sz = 0.5f + 0.9f * rnd.nextFloat() * rnd.nextFloat();
+        if (rnd.nextFloat() < 0.7f) { if (rnd.nextBool()) y = rnd.nextBool() ? r.getY() + rnd.nextFloat() * h * 0.15f : r.getBottom() - rnd.nextFloat() * h * 0.15f; else x = rnd.nextBool() ? r.getX() + rnd.nextFloat() * w * 0.06f : r.getRight() - rnd.nextFloat() * w * 0.06f; }
         g.setColour(Colours::white.withAlpha(0.10f + 0.18f * rnd.nextFloat()));
         g.fillEllipse(x, y, sz, sz);
     }
@@ -1004,44 +1166,12 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
     }
     using namespace juce;
     if (rendered)                        /* (the desktop panel: the classic's graphite powder coat) */
-        g.setGradientFill(ColourGradient(Colour(0xff444549), 0.0f, r.getY(), Colour(0xff35363a), 0.0f, r.getBottom(), false));
+        g.setGradientFill(ColourGradient(Colour(0xff35363a), 0.0f, r.getY(), Colour(0xff28292c), 0.0f, r.getBottom(), false));
     else
         g.setGradientFill(ColourGradient(col::panelTop, 0.0f, r.getY(), col::panelBottom, 0.0f, r.getBottom(), false));
     g.fillRect(r);
-    if (rendered) {                      /* the powder coat's clouding: soft lighter and darker patches across the sheet */
-        const int cw = jmax(8, (int)(r.getWidth() / 5.0f)), ch = jmax(8, (int)(r.getHeight() / 5.0f));
-        Image cl(Image::ARGB, cw, ch, true);
-        Random cr(seed + 77);
-        float ph[8];
-        for (auto &v : ph) v = cr.nextFloat() * 6.28f;
-        for (int y = 0; y < ch; y++)
-            for (int x = 0; x < cw; x++) {
-                float u = (float)x / (float)cw, v = (float)y / (float)ch;
-                float n = 0.0f, amp = 1.0f, f = 3.0f;
-                for (int o = 0; o < 4; o++, amp *= 0.55f, f *= 2.1f)
-                    n += amp * std::sin(u * f * 6.28f + ph[o] + 1.7f * std::sin(v * f * 4.1f + ph[o + 4]))
-                             * std::sin(v * f * 5.3f + ph[(o + 2) & 7] + 1.3f * std::sin(u * f * 3.7f + ph[o]));
-                float a = jlimit(-1.0f, 1.0f, n * 0.8f);
-                cl.setPixelAt(x, y, (a > 0 ? Colours::white : Colours::black).withAlpha(std::abs(a) * (a > 0 ? 0.035f : 0.06f)));
-            }
-        g.drawImage(cl, r, RectanglePlacement::stretchToFit);
-        /* the powder coat's fine sand grain, at the screen's own pixels (sharp on a 4K screen too) */
-        const float psc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-        Image tile(Image::ARGB, 256, 256, true);
-        {
-            Image::BitmapData bd(tile, Image::BitmapData::writeOnly);
-            Random tr(seed + 5);
-            for (int y = 0; y < 256; y++)
-                for (int x = 0; x < 256; x++) {
-                    float n = tr.nextFloat() - 0.5f;
-                    float a = std::abs(n) * 0.13f;
-                    if (tr.nextFloat() > 0.996f) { n = 0.5f; a = 0.10f + 0.10f * tr.nextFloat(); }   /* (a brighter fleck now and then) */
-                    bd.setPixelColour(x, y, (n > 0 ? Colours::white : Colours::black).withAlpha(a));
-                }
-        }
-        g.setFillType(FillType(tile, AffineTransform::scale(1.0f / psc)));
-        g.fillRect(r);
-    }
+    if (rendered)                        /* the powder coat, the lamp mirrored in it pixel by pixel */
+        p67coat::coatSheet(g, r, jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), Colour(0xff2e2f32), false);
     Random rnd(seed);                    /* a matte finish */
     for (int i = 0; i < dots; i++) {
         float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight();
