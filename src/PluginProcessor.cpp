@@ -123,7 +123,7 @@ Prophet67Processor::Prophet67Processor()
     setupHardware();
 }
 
-/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (POLY PAD pad, BRASS 6 poly, FAT BASS bass) - the
+/* the factory: the INIT PATCH and the SIGNATURE sounds to learn from (POLY PAD pad, BRASS 6 poly, FAT BASS bass, ARP1 LS) - the
  * rest is the player's to make. LEGACY: the sixteen factory programs and the 50 of the sound library, kept as their own
  * presets for players who had PROBLEM 6 before (written once to Presets/Legacy) */
 const patch_t &Prophet67Processor::factoryPatch(int i)
@@ -134,7 +134,9 @@ const patch_t &Prophet67Processor::factoryPatch(int i)
         std::memcpy(p.name, "INIT PATCH", 10);
         return p;
     }();
+    static const patch_t arp1ls = {"ARP1 LS", {24, 64, 0, 72, 12, 66, 127, 0, 43, 42, 0, 0, 95, 42, 100, 5, 0, 1, 70, 64, 0, 70, 22, 42, 0, 83, 77, 24, 69, 0, 0, 0, 64, 64, 0, 0, 95, 30, 113, 0, 0, 0, 40, 64, 30, 0, 0, 20, 0, 0, 0, 0, 32, 118, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 64, 30, 40, 54, 81, 54, 30, 50, 64, 1}};   /* (made for the arp) */
     switch (i) {
+    case 4: return arp1ls;
     case 1: return FACTORY[0];
     case 2: return FACTORY[1];
     case 3: return FACTORY[3];
@@ -282,6 +284,8 @@ void Prophet67Processor::loadUserPresets()
             u.hpVel = juce::jlimit(0, 127, xml->getIntAttribute("hp_vel", u.p[P_FVEL]));
             u.hpKt = juce::jlimit(0, 2, xml->getIntAttribute("hp_keytrk", u.p[P_KEYTRK]));
             u.fenvVel = juce::jlimit(0, 127, xml->getIntAttribute("fenv_vel", 0));
+            for (int k = 0; k < 5; k++)   /* (the arp is saved with a program: on, mode, rate ...) */
+                u.arp[k] = xml->getIntAttribute(ARP_IDS[k], -1);
             u.p6 = f.getParentDirectory() == p6Folder() ? juce::jlimit(-1, 999, xml->getIntAttribute("p6_program", -1)) : -1;
             userPresets.push_back(u);
             userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
@@ -301,6 +305,8 @@ int Prophet67Processor::writePreset(const juce::String &name)
     xml.setAttribute("hp_vel", (int)std::lround(apvts.getRawParameterValue("hp_vel")->load()));
     xml.setAttribute("hp_keytrk", (int)std::lround(apvts.getRawParameterValue("hp_keytrk")->load()));
     xml.setAttribute("fenv_vel", (int)std::lround(apvts.getRawParameterValue("fenv_vel")->load()));
+    for (auto *id : ARP_IDS)
+        xml.setAttribute(id, (int)std::lround(apvts.getRawParameterValue(id)->load()));
     auto folder = presetFolder();
     folder.createDirectory();
     auto file = folder.getChildFile(juce::File::createLegalFileName(clean) + ".p67");
@@ -364,6 +370,18 @@ void Prophet67Processor::setCurrentProgram(int index)
         p->setValueNotifyingHost(p->convertTo0to1((float)hk));
     if (auto *p = apvts.getParameter("fenv_vel"))
         p->setValueNotifyingHost(p->convertTo0to1(index >= NFACTORY ? (float)userPresets[(size_t)(index - NFACTORY)].fenvVel : 0.0f));
+    /* the arp as the program has it: a SIGNATURE arp sound turns it on, the other factory sounds off; a program of
+     * your own as saved (an older file without: as it is) */
+    auto setArp = [&](int k, int val) {
+        if (auto *p = apvts.getParameter(ARP_IDS[k]))
+            p->setValueNotifyingHost(p->convertTo0to1((float)val));
+    };
+    if (index < NFACTORY)
+        setArp(0, index == 4 ? 1 : 0);
+    else
+        for (int k = 0; k < 5; k++)
+            if (int a = userPresets[(size_t)(index - NFACTORY)].arp[k]; a >= 0)
+                setArp(k, a);
 }
 
 const juce::String Prophet67Processor::getProgramName(int index)

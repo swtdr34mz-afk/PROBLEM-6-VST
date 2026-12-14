@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Programs now save the arpeggiator with the sound (on/off, mode, rate, octaves, gate); ARP1 LS starts with the arp on.
+- New SIGNATURE sound: ARP1 LS.
 
 ## 1.9.17
 - Mac: the download is back (the previous version was released without it). <!-- no-announce -->

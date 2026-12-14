@@ -37,7 +37,7 @@ public:
     double getTailLengthSeconds() const override { return 8.0; }
 
     /* the programs: the 16 factory programs (the FM-1's and the MPC's), the VST's own 50, then the user's own */
-    static constexpr int NFACTORY = 4;                       /* INIT PATCH + three SIGNATURE sounds */
+    static constexpr int NFACTORY = 5;                       /* INIT PATCH + the SIGNATURE sounds */
     static constexpr int NLEGACY = NPRESETS + NVST_PRESETS;  /* the old bank: Presets/Legacy for earlier players */
     static const patch_t &factoryPatch(int i);
     static const patch_t &legacyPatch(int k);
@@ -72,10 +72,12 @@ public:
         juce::String name;
         uint8_t p[NPARAM];
         int hpVel = 0, hpKt = 0, fenvVel = 0;
+        int arp[5] = {-1, -1, -1, -1, -1};   /* ARPEGGIATOR (on, mode, rate, octaves, gate) as saved; -1: an older file without */
         int p6 = -1;                      /* LOAD P6 SYSEX's: the Prophet-6's program number (else -1, WRITE's) */
     };
     std::vector<UserPreset> userPresets;
     std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
+    static constexpr const char *ARP_IDS[5] = {"arp_on", "arp_mode", "arp_rate", "arp_oct", "arp_gate"};
     static juce::File presetFolder();
     void loadUserPresets();
     /* the folder read again (after an import): the sound playing keeps its number */
