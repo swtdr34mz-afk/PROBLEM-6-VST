@@ -21,9 +21,20 @@ static float eng_env_time(int p, int v)   /* the seconds the panel shows (the me
 {
     return env_tab(p == P_FA || p == P_AA ? ENV_ATT : p == P_FD || p == P_AD ? ENV_DEC : ENV_REL, v);
 }
+/* LFO 1's rate as two Prophet-6s measured it (C0PYC4T, 2026-12): about linear in Hz through the knob's middle (4.9 Hz at
+ * 50 %, 8.6 at 75 %), then into the audio range. (Its slowest end and the top could not be measured: kept as before) */
+#define LFO_N 13
+static const float LFO_PCT[LFO_N] = {0, 14, 17, 25, 33, 42, 50, 57, 67, 75, 83, 92, 100};
+static const float LFO_HZ[LFO_N] = {0.08f, 0.39f, 0.57f, 1.44f, 2.3f, 3.8f, 4.85f, 6.3f, 7.3f, 8.6f, 21.0f, 67.0f, 350.0f};
 static float eng_lfo_hz(int p, int v)
 {
-    if (p == P_LFO_RATE && v > 112)
-        return 14.09f * fm_exp2f((float)(v - 112) * 0.308f);
+    if (p == P_LFO_RATE) {
+        float pc = (float)v * (100.0f / 127.0f);
+        int i = 0;
+        while (i < LFO_N - 2 && pc > LFO_PCT[i + 1])
+            i++;
+        float t = (pc - LFO_PCT[i]) / (LFO_PCT[i + 1] - LFO_PCT[i]);
+        return LFO_HZ[i] * fm_expf(t * fm_logf(LFO_HZ[i + 1] / LFO_HZ[i]));
+    }
     return 0.05f * fm_exp2f((float)v * (9.2288f / 127.0f));
 }

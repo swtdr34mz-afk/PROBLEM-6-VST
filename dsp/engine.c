@@ -409,10 +409,9 @@ void eng_patch(const uint8_t *p)
     P.fs = u7(p[P_FS]);
     P.as = u7(p[P_AS]);
 #ifdef P67_PLUGIN
-    /* LFO 1 as the Prophet-6's, whose digital LFO reaches into the audio range: as before up to 112 (14 Hz), then
-     * steeper, 280 Hz at 126 and 350 Hz at 127; on S+H at 127 it turns to noise (lfo_block) */
-    P.lfo_hz[0] = p[P_LFO_RATE] <= 112 ? 0.05f * fm_exp2f((float)p[P_LFO_RATE] * (9.2288f / 127.0f))
-                                       : 14.09f * fm_exp2f((float)(p[P_LFO_RATE] - 112) * 0.308f);
+    /* LFO 1 as the Prophet-6's (measured, envtab.h), whose digital LFO reaches into the audio range; on S+H at 127
+     * it turns to noise (lfo_block) */
+    P.lfo_hz[0] = eng_lfo_hz(P_LFO_RATE, p[P_LFO_RATE]);
     P.lfo_noise = p[P_LFO_SHAPE] == LS_SH && p[P_LFO_RATE] >= 127 && !p[P_L1_SYNC];
 #else
     P.lfo_hz[0] = 0.05f * fm_exp2f((float)p[P_LFO_RATE] * (9.2288f / 127.0f));   /* 0.05 .. 30 Hz */
@@ -486,8 +485,15 @@ void eng_patch(const uint8_t *p)
         /* the envelopes: an RC's curve. Attack aims past the top (1.3) and stops at 1; decay and release fall to
          * where they go; the times are where a decay is down 40 dB */
         v->ka_f = k_of(ENV_A(p[P_FA]) * tf);
+        /* (the filter's decay and release about 4.2 times the amp's: a Prophet-6's cutoff falls that slowly, measured
+         * by its brightness on two of them - the amp's own times are as measured) */
+#ifdef P67_PLUGIN
+        v->kd_f = k_of((ENV_D(p[P_FD]) * 4.2f + 0.05f) * td);
+        v->kr_f = k_of((ENV_R(p[P_FR]) * 4.2f + 0.05f) * tr);
+#else
         v->kd_f = k_of(ENV_D(p[P_FD]) * td);
         v->kr_f = k_of(ENV_R(p[P_FR]) * tr);
+#endif
         v->ka_a = k_of(ENV_A(p[P_AA]) * tf);
         v->kd_a = k_of(ENV_D(p[P_AD]) * td);
         v->kr_a = k_of(ENV_R(p[P_AR]) * tr);

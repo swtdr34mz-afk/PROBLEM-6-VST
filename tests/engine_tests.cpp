@@ -464,7 +464,7 @@ void testRates()
         check(dl < 1.0 && dt < 2.5, fmt("%-12s level and tail at every rate", FACTORY[i].name).c_str(),
               fmt("level within %.2f dB, tail within %.2f dB", dl, dt));
     }
-    double nominal = 0.05 * std::pow(2.0, 90 * 9.2288 / 127.0);
+    double nominal = 7.3 * std::pow(8.6 / 7.3, (90 * 100.0 / 127.0 - 67.0) / 8.0);   /* (90: between 67 % and 75 % of the measured table, envtab.h) */
     check(cents(hi, lo) < 2.0 && std::fabs(cents(lo, nominal)) < 5.0, "LFO 1 rate the same at every rate, as set",
           fmt("%.4f .. %.4f Hz (set: %.4f)", lo, hi, nominal));
 }

@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- LFO rate now follows a real Prophet-6 (measured on two units): much faster through the middle of the knob (about 5 Hz at noon), into audio rate at the top.
+- Filter envelope decay and release are slower, as measured on the Prophet-6 (the amp envelope was already right and is confirmed by the new measurement).
+- Prophet-6 SysEx import: LFO rate converted with the measured curve.
 
 ## 1.9.18
 - Programs now save the arpeggiator with the sound (on/off, mode, rate, octaves, gate); ARP1 LS starts with the arp on.
