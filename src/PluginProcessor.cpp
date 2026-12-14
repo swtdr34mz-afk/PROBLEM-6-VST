@@ -341,6 +341,7 @@ void Prophet67Processor::prepareToPlay(double sampleRate, int)
     split.reset();
     pedal = susSent = false;
     lastGain = -1.0f;
+    std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 void Prophet67Processor::setCurrentProgram(int index)
@@ -450,10 +451,14 @@ void Prophet67Processor::handleMidi(const juce::MidiMessage &m)
                               * CC 74 with every note, 64 unless drawn; an MPE key's slide too), +-4.5 octaves */
             engine.cutoffMod((float)(juce::jlimit(0, 127, v) - 64) * (4.5f / 63.0f));
         else if (cc == 120 || cc == 123) {   /* ALL SOUND OFF: silent at once; ALL NOTES OFF: let go (their release) */
-            if (cc == 120)
+            if (cc == 120) {
                 engine.panic();
-            else
+                std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
+            }
+            else {
                 engine.allOff();
+                std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
+            }
             split.forget(true);
         } else if (cc == 121) {          /* RESET ALL CONTROLLERS: the wheels, the pedal, the pressure, CC 74 */
             engine.bend(0.0f);
@@ -465,6 +470,7 @@ void Prophet67Processor::handleMidi(const juce::MidiMessage &m)
         }
     } else if (m.isAllNotesOff() || m.isAllSoundOff())
         engine.allOff();
+        std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 /* the sustain: the pedal (CC 64), or HOLD while the arp is off (with the arp on, HOLD is the arp's own) */
@@ -516,6 +522,7 @@ void Prophet67Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
         || g.arpOct != gSent.arpOct || g.arpGate != gSent.arpGate) {
         if (g.arpOn != gSent.arpOn || !arpSent) {   /* the arp on or off: what sounds lets go */
             engine.allOff();
+            std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
             split.forget(false);
         }
         engine.arp(g.arpOn, g.arpMode, g.arpRate, g.arpOct, (float)g.arpGate * 0.01f);
@@ -542,7 +549,6 @@ void Prophet67Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
     hostBpm.store(bpm, std::memory_order_relaxed);
 
     uiMidi.removeNextBlockOfMessages(midi, n);
-    keyboardState.processNextMidiBuffer(midi, 0, n, true);   /* the editor's keyboard joins the MIDI in */
 
     /* MIDI on time: the block rendered up to each event */
     int done = 0;
@@ -576,6 +582,7 @@ void Prophet67Processor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
     state.setProperty("program", program, nullptr);
+    state.setProperty("programName", getProgramName(program), nullptr);   /* (found by name if the list changed) */
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
     state.setProperty("uiPage", uiPage.load(), nullptr);
@@ -590,6 +597,17 @@ void Prophet67Processor::setStateInformation(const void *data, int sizeInBytes)
     if (xml && xml->hasTagName(apvts.state.getType())) {
         auto state = juce::ValueTree::fromXml(*xml);
         program = (int)state.getProperty("program", 0);
+        if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
+            const auto want = state.getProperty("programName").toString();
+            if (getProgramName(program) != want)
+                for (int i = 0; i < programCount(); i++)
+                    if (getProgramName(i) == want) {
+                        program = i;
+                        break;
+                    }
+        }
+        state.removeProperty("programName", nullptr);
+        program = juce::jlimit(0, juce::jmax(0, programCount() - 1), program);   /* (never past the list: COMPARE reads it) */
         uiScale = (float)(double)state.getProperty("uiScale", 0.82);
         uiPage = (int)state.getProperty("uiPage", 0);
         mpeOn = (bool)state.getProperty("mpe", false);
