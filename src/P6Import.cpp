@@ -69,8 +69,7 @@ int hpCutoff(int v)
 /* the LFO: the Prophet-6's 0..254 about 0.03 .. 500 Hz; ours 0.05 Hz * 2^(v * 9.2288 / 127) */
 int lfoRate(int v)
 {
-    double hz = 0.03 * std::pow(500.0 / 0.03, clamp(v, 0, 254) / 254.0);
-    return clamp(lround_(std::log2(hz / 0.05) * (127.0 / 9.2288)), 0, 127);
+    return clamp(lround_(clamp(v, 0, 238) * (127.0 / 238.0)), 0, 127);   /* (our knob is the Prophet-6's, measured: 0..238 by NRPN) */
 }
 /* pulse width: the Prophet-6's square at the centre (127), narrower either way; ours square at 0, 95 % at 127 */
 int pulseWidth(int v) { return clamp(lround_(std::fabs(clamp(v, 0, 255) - 127.5) / 127.5 * 127.0), 0, 127); }
