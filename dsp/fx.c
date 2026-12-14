@@ -145,15 +145,16 @@ static uint32_t mod_c;
  * fed again and again stays bounded) */
 INL float soft2(float x)
 {
-    float h = x * 0.5f, h2;
-    if (x < 0.8f && x > -0.8f)           /* (nearly always: as it is) */
+    float a = x < 0.0f ? -x : x, u, t;
+    if (a < 0.8f)                        /* (nearly always: as it is) */
         return x;
-    if (h > 3.0f)
-        return 2.0f;
-    if (h < -3.0f)
-        return -2.0f;
-    h2 = h * h;
-    return 2.0f * h * (27.0f + h2) / (27.0f + 9.0f * h2);
+    u = (a - 0.8f) * (1.0f / 1.2f);      /* above: bent off smoothly - no step where it starts (the old curve jumped */
+    if (u > 3.0f)                        /* 0.80 -> 0.76 there, a click each time a loud SPACE tail crossed it) */
+        t = 1.0f;
+    else
+        t = u * (27.0f + u * u) / (27.0f + 9.0f * u * u);
+    a = 0.8f + 1.2f * t;
+    return x < 0.0f ? -a : a;
 }
 
 /* ---------------------------------------------------------- the patch --- */

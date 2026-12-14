@@ -1,6 +1,7 @@
 # PROBLEM-6-VST – changes
 
-The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
+The newest first. Pull requests put their notes under "## Unreleased"- Fixed: crackle in the SPACE reverb when it gets loud (e.g. turning up OSC 2 with SPACE on).
+, each point on one line (the notes go into the
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the

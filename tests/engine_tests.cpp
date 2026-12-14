@@ -875,6 +875,45 @@ static void testMpe()
     check(dac < 1e-6, "another note's bend leaves it alone", fmt("%.6f", dac));
 }
 
+/* the SPACE reverb, loud, while OSC 2 is turned up: its tail stays click-free (the lines' safety curve once jumped
+ * where it started bending, a crackle each time the tail crossed it) */
+static void testSpaceNoClicks()
+{
+    std::printf("\nSPACE reverb\n");
+    auto grab = [](int mix) {
+        uint8_t p[NPARAM];
+        std::memcpy(p, preset(0).p, NPARAM);
+        p[P_RV_TYPE] = RV_SPACE; p[P_RV_MIX] = (uint8_t)mix; p[P_CH_MIX] = 0; p[P_DL_MIX] = 0;
+        P67Engine e;
+        e.prepare(48000.0);
+        e.patch(p);
+        e.noteOn(1, 48, 0.8f, 1.0f); e.noteOn(2, 55, 0.8f, 1.0f); e.noteOn(3, 60, 0.8f, 1.0f);
+        const int n = 3 * 48000, B = 256;
+        std::vector<float> L(n), R(n);
+        for (int i = 0; i < n; i += B) {
+            p[P_MIX_O2] = (uint8_t)std::lround(127.0 * i / n);
+            e.patch(p);
+            e.render(L.data() + i, R.data() + i, std::min(B, n - i));
+        }
+        return L;
+    };
+    auto a = grab(127), b = grab(0);
+    std::vector<double> d(a.size() - 2);
+    for (size_t i = 0; i + 2 < a.size(); i++) {
+        double w0 = a[i] - b[i], w1 = a[i + 1] - b[i + 1], w2 = a[i + 2] - b[i + 2];
+        d[i] = std::fabs(w0 - 2 * w1 + w2);
+    }
+    double worst = 0, acc = 0;
+    const int W = 960;
+    for (int i = 0; i < W; i++) acc += d[i];
+    for (size_t i = W / 2; i + W / 2 < d.size(); i++) {
+        double loc = acc / W + 1e-7;
+        worst = std::max(worst, d[i] / loc);
+        acc += d[i + W / 2] - d[i - W / 2];
+    }
+    check(worst < 9.0, "SPACE at full mix, OSC 2 turned up: no clicks in the tail", fmt("worst %.1f x local", worst));
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !std::strcmp(argv[1], "bench")) {
@@ -937,6 +976,7 @@ int main(int argc, char **argv)
         else if (t == "fxswitch") testFxSwitch();
         else if (t == "p6") testP6Import();
         else if (t == "mpe") testMpe();
+        else if (t == "space") testSpaceNoClicks();
         std::printf("\n%d checks, %d failed\n", checks, failures);
         return failures ? 1 : 0;
     }
@@ -953,6 +993,7 @@ int main(int argc, char **argv)
     testP6Import();
     testMpe();
     testVcm();
+    testSpaceNoClicks();
     testHardware();
     bench();
     std::printf("\n%d checks, %d failed\n", checks, failures);
