@@ -37,7 +37,7 @@ public:
     double getTailLengthSeconds() const override { return 8.0; }
 
     /* the programs: the 16 factory programs (the FM-1's and the MPC's), the VST's own 50, then the user's own */
-    static constexpr int NFACTORY = 4;                       /* INIT PATCH + three SIGNATURE sounds */
+    static constexpr int NFACTORY = 5;                       /* INIT PATCH + the SIGNATURE sounds */
     static constexpr int NLEGACY = NPRESETS + NVST_PRESETS;  /* the old bank: Presets/Legacy for earlier players */
     static const patch_t &factoryPatch(int i);
     static const patch_t &legacyPatch(int k);

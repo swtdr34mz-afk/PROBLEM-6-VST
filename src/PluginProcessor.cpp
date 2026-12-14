@@ -123,7 +123,7 @@ Prophet67Processor::Prophet67Processor()
     setupHardware();
 }
 
-/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (POLY PAD pad, BRASS 6 poly, FAT BASS bass) - the
+/* the factory: the INIT PATCH and the SIGNATURE sounds to learn from (POLY PAD pad, BRASS 6 poly, FAT BASS bass, ARP1 LS) - the
  * rest is the player's to make. LEGACY: the sixteen factory programs and the 50 of the sound library, kept as their own
  * presets for players who had PROBLEM 6 before (written once to Presets/Legacy) */
 const patch_t &Prophet67Processor::factoryPatch(int i)
@@ -134,7 +134,9 @@ const patch_t &Prophet67Processor::factoryPatch(int i)
         std::memcpy(p.name, "INIT PATCH", 10);
         return p;
     }();
+    static const patch_t arp1ls = {"ARP1 LS", {24, 64, 0, 72, 12, 66, 127, 0, 43, 42, 0, 0, 95, 42, 100, 5, 0, 1, 70, 64, 0, 70, 22, 42, 0, 83, 77, 24, 69, 0, 0, 0, 64, 64, 0, 0, 95, 30, 113, 0, 0, 0, 40, 64, 30, 0, 0, 20, 0, 0, 0, 0, 32, 118, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 64, 30, 40, 54, 81, 54, 30, 50, 64, 1}};   /* (made for the arp) */
     switch (i) {
+    case 4: return arp1ls;
     case 1: return FACTORY[0];
     case 2: return FACTORY[1];
     case 3: return FACTORY[3];
