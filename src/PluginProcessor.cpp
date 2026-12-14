@@ -451,12 +451,14 @@ void Prophet67Processor::handleMidi(const juce::MidiMessage &m)
                               * CC 74 with every note, 64 unless drawn; an MPE key's slide too), +-4.5 octaves */
             engine.cutoffMod((float)(juce::jlimit(0, 127, v) - 64) * (4.5f / 63.0f));
         else if (cc == 120 || cc == 123) {   /* ALL SOUND OFF: silent at once; ALL NOTES OFF: let go (their release) */
-            if (cc == 120)
+            if (cc == 120) {
                 engine.panic();
                 std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
-            else
+            }
+            else {
                 engine.allOff();
                 std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
+            }
             split.forget(true);
         } else if (cc == 121) {          /* RESET ALL CONTROLLERS: the wheels, the pedal, the pressure, CC 74 */
             engine.bend(0.0f);
