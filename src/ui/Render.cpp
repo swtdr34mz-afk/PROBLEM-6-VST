@@ -835,7 +835,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
                              * its top (the upper three quarters, a frosted lens set in it: Look's drawButtonLight) and,
                              * below it, its front wall going down to the panel; the edges between them rounded,
                              * catching the room */
-                            const float topH = hh * 0.74f, topCy = -hh + topH;
+                            const float topH = hh * 0.88f, topCy = -hh + topH;
                             float dt = box(x, y - topCy, hw, topH, rad);
                             V3 nn, al{ base.x, base.y, base.z };
                             float ks, shin;

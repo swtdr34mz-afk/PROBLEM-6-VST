@@ -196,7 +196,7 @@ void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool 
          * inside: its middle near white, cyan towards its rim), a faint spill on the cap round it */
         Graphics::ScopedSaveState jss(g);
         g.addTransform(rvart::keyJitter(r, at));   /* (the lens sits where its key sits) */
-        auto top = face.withHeight(face.getHeight() * 0.74f);   /* (the key's top: buttonBody draws its front wall below) */
+        auto top = face.withHeight(face.getHeight() * 0.88f);   /* (the key's top: buttonBody draws its front wall below) */
         auto lens = top.reduced(top.getWidth() * 0.09f, top.getHeight() * 0.17f);
         const float rr = jmin(2.0f, lens.getHeight() * 0.3f);
         g.setColour(Colours::black.withAlpha(0.55f));               /* (its seat in the cap) */
