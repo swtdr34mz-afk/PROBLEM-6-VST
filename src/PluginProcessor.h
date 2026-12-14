@@ -104,6 +104,13 @@ public:
 private:
     P67Engine engine;
     uint8_t sent[NPARAM] = {};
+    uint8_t rampFrom[NPARAM] = {}, rampTo[NPARAM] = {};   /* a big host block: the knobs' moves spread over it */
+    int rampSteps = 0, rampStep = 0;
+    static constexpr int RAMP_N = 256;
+    uint8_t rampAt(int i, int step) const
+    {
+        return (uint8_t)(rampFrom[i] + ((int)rampTo[i] - (int)rampFrom[i]) * step / rampSteps);
+    }
     bool patched = false;
     int hpVelSent = -1, hpKtSent = -1, fenvVelSent = -1;
     int program = 0;

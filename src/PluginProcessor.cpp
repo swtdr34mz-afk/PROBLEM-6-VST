@@ -529,9 +529,22 @@ void Prophet67Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
             fenvVelSent = fv;
             change = true;
         }
+        rampSteps = rampStep = 0;
         if (change) {
+            /* a big host block (over 256 samples): a knob's move is spread over it in steps of 256, as small blocks
+             * would have it - one jump per block of 2048 clicked in the delay's time and the reverb's tail */
+            int steps = (n + RAMP_N - 1) / RAMP_N;
+            if (patched && steps > 1) {
+                std::memcpy(rampFrom, sent, sizeof rampFrom);
+                std::memcpy(rampTo, p, sizeof rampTo);
+                rampSteps = steps;
+                rampStep = 1;
+                for (int i = 0; i < NPARAM; i++)
+                    if (PARAMS[i].kind != PK_CHOICE)   /* (a switch goes at once) */
+                        p[i] = rampAt(i, 1);
+            }
             engine.patch(p);
-            std::memcpy(sent, p, sizeof sent);
+            std::memcpy(sent, rampSteps ? rampTo : p, sizeof sent);
             patched = true;
         }
     }
@@ -574,16 +587,27 @@ void Prophet67Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
 
     /* MIDI on time: the block rendered up to each event */
     int done = 0;
-    for (const auto meta : midi) {
-        int at = juce::jlimit(0, n, meta.samplePosition);
-        if (at > done) {
-            engine.render(L + done, R + done, at - done);
-            done = at;
+    auto renderTo = [&](int at) {          /* (with a knob's move spread: the next step at each 256) */
+        while (done < at) {
+            int next = at;
+            if (rampSteps && rampStep < rampSteps)
+                next = juce::jmin(at, rampStep * RAMP_N);
+            engine.render(L + done, R + done, next - done);
+            done = next;
+            if (rampSteps && rampStep < rampSteps && done == rampStep * RAMP_N) {
+                rampStep++;
+                uint8_t q[NPARAM];
+                for (int i = 0; i < NPARAM; i++)
+                    q[i] = PARAMS[i].kind != PK_CHOICE ? rampAt(i, rampStep) : rampTo[i];
+                engine.patch(q);
+            }
         }
+    };
+    for (const auto meta : midi) {
+        renderTo(juce::jlimit(0, n, meta.samplePosition));
         handleMidi(meta.getMessage());
     }
-    if (n > done)
-        engine.render(L + done, R + done, n - done);
+    renderTo(n);
     for (int v = 0; v < 7; v++)
         voiceLevel[v].store(engine.voiceEnv(v), std::memory_order_relaxed);
     arpSteps.store(engine.arpSteps(), std::memory_order_relaxed);
