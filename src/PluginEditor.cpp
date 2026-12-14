@@ -1081,8 +1081,9 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
     std::vector<Point<float>> played;
     for (auto *c : getChildren())
         if (c->isVisible()) {
-            keepOut.push_back(c->getBounds().toFloat());
-            if (auto *kn = dynamic_cast<Knob *>(c)) {
+            auto *knb = dynamic_cast<Knob *>(c);   /* (a knob keeps only its own foot clear: dust settles round it, on the print too) */
+            keepOut.push_back(knb ? knb->cap().expanded(knb->cap().getWidth() * 0.12f) + c->getBounds().toFloat().getTopLeft() : c->getBounds().toFloat());
+            if (auto *kn = knb) {
                 auto id = kn->param.getParameterID();
                 if (id.contains("cutoff") || id.contains("reso") || id.contains("env_amt") || id.contains("volume"))
                     played.push_back(kn->getBounds().toFloat().getTopLeft() + kn->cap().getCentre());

@@ -361,7 +361,7 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.fillPath(chip);
     }
     /* dust: a few grey specks, gathered along the edges and in the corners (the middle is wiped) */
-    const int n = (int)(r.getWidth() * r.getHeight() * 0.0008f);
+    const int n = (int)(r.getWidth() * r.getHeight() * 0.0016f);
     for (int i = 0; i < n; i++) {
         float u = rnd.nextFloat(), v = rnd.nextFloat();
         if (rnd.nextFloat() < 0.45f) {
@@ -373,23 +373,23 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         }
         auto c = P(u, v);
         if (!clear(c, 1.0f)) continue;
-        float s = px * (0.7f + 1.4f * rnd.nextFloat() * rnd.nextFloat());
-        g.setColour(Colour(0xffc8c4ba).withAlpha(0.10f + 0.22f * rnd.nextFloat()));
+        float s = jmax(px * 0.9f, 0.30f + 0.9f * rnd.nextFloat() * rnd.nextFloat());   /* (a speck's size on the panel, whatever the screen) */
+        g.setColour(Colour(0xffd8d4ca).withAlpha(0.22f + 0.30f * rnd.nextFloat()));
         g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
     }
     /* a few dust hairs: fine fibres lying on the coat, curled a little, only where nothing is mounted */
-    const int nh = 6 + (int)(r.getWidth() * r.getHeight() * 0.000012f);
+    const int nh = 14 + (int)(r.getWidth() * r.getHeight() * 0.00003f);
     for (int i = 0; i < nh; i++) {
         auto c = P(rnd.nextFloat(), rnd.nextFloat());
-        float len = px * (5.0f + 14.0f * rnd.nextFloat()), a0 = rnd.nextFloat() * 6.283f, bend = (rnd.nextFloat() - 0.5f) * 2.2f;
+        float len = 3.0f + 10.0f * rnd.nextFloat(), a0 = rnd.nextFloat() * 6.283f, bend = (rnd.nextFloat() - 0.5f) * 2.2f;
         auto e = c.translated(std::cos(a0) * len, std::sin(a0) * len);
         if (!clear(c, 2.0f) || !clear(e, 2.0f) || !clear((c + e) * 0.5f, 2.0f)) continue;
         Path hp;
         hp.startNewSubPath(c);
         auto m = (c + e) * 0.5f;
         hp.quadraticTo(m.translated(-std::sin(a0) * len * 0.3f * bend, std::cos(a0) * len * 0.3f * bend), e);
-        g.setColour(Colour(0xffd2cec4).withAlpha(0.14f + 0.16f * rnd.nextFloat()));
-        g.strokePath(hp, PathStrokeType(px * (0.35f + 0.25f * rnd.nextFloat()), PathStrokeType::curved, PathStrokeType::rounded));
+        g.setColour(Colour(0xffd6d2c8).withAlpha(0.28f + 0.22f * rnd.nextFloat()));
+        g.strokePath(hp, PathStrokeType(jmax(px * 0.8f, 0.16f + 0.08f * rnd.nextFloat()), PathStrokeType::curved, PathStrokeType::rounded));
     }
 }
 
