@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fixed: crackle in the SPACE reverb when it gets loud (e.g. turning up OSC 2 with SPACE on).
 
 ## 1.10.0
 - New look: the OG panel is now the default (the LCD skins stay in the SKIN menu), darker powder coat, knobs with a turned aluminium cap like the original, clearer buttons, smoother display glass, a little more dust.
