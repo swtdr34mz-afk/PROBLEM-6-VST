@@ -540,9 +540,13 @@ void Prophet67Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
         if (auto pos = ph->getPosition()) {
             if (auto b = pos->getBpm())
                 bpm = (float)*b;
-            if (pos->getIsPlaying())
+            bool playing = pos->getIsPlaying();
+            if (playing)
                 if (auto ppq = pos->getPpqPosition())
                     engine.clockPos(*ppq);
+            if (hostWasPlaying && !playing)
+                engine.arpStop();          /* stop in the DAW: the held arp stops too */
+            hostWasPlaying = playing;
         }
     }
     engine.tempo(bpm, (float)g.swing * 0.01f);

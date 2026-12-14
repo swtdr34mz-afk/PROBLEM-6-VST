@@ -404,6 +404,16 @@ int eng_arp_note(void) { return arp_on_ ? arp_shown : -1; }
 uint32_t eng_arp_steps(void) { return arp_steps_n; }
 
 #ifdef P67_PLUGIN
+/* the host stopped: the notes HOLD kept go, and the arp with them (as a sequencer stops with the song) */
+void eng_arp_stop(void)
+{
+    uint32_t f = plat_lock();
+    ak_n = 0;
+    ak_down = 0;
+    arp_release();
+    plat_unlock(f);
+}
+
 /* the plugin: the host's transport is the clock (its position in quarter notes, while it plays) */
 void eng_clock_pos(double ppq)
 {
