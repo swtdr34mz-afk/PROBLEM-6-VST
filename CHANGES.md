@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.9.19
 - LFO rate now follows a real Prophet-6 (measured on two units): much faster through the middle of the knob (about 5 Hz at noon), into audio rate at the top.
 - Filter envelope decay and release are slower, as measured on the Prophet-6 (the amp envelope was already right and is confirmed by the new measurement).
 - Prophet-6 SysEx import: LFO rate converted with the measured curve.
