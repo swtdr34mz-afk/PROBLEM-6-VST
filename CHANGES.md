@@ -1,13 +1,13 @@
 # PROBLEM-6-VST – changes
 
-The newest first. Pull requests put their notes under "## Unreleased"- Fixed: crackle in the SPACE reverb when it gets loud (e.g. turning up OSC 2 with SPACE on).
-, each point on one line (the notes go into the
+The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
 Discord post follow.
 
 ## Unreleased
+- Fixed: crackle in the SPACE reverb when it gets loud (e.g. turning up OSC 2 with SPACE on).
 
 ## 1.9.20
 - Fixed crackling when turning up the reverb (or playing big chords): the output limiter was clipping. Voices now have headroom below it, so it only guards (no more compressor feel either). PROBLEM 6 is a little quieter overall, turn up MASTER VOL.
