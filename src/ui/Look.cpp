@@ -619,8 +619,8 @@ void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base,
     using namespace juce;
     r = r.withSizeKeepingCentre(jmin(r.getWidth(), 37.0f), r.getHeight());      /* (the classic's: room between the keys) */
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    g.setColour(Colour(0xff050505));                                             /* the slot */
-    g.fillRoundedRectangle(r.expanded(2.2f, 2.0f).translated(0.0f, 0.6f), 2.0f);
+    g.setColour(Colour(0xff050505).withAlpha(0.75f));                            /* the slot: a thin dark gap round the key */
+    g.fillRoundedRectangle(r.expanded(0.9f, 0.9f).translated(0.0f, 0.4f), 1.6f);
     /* each key a moulded part of its own: sitting a hair aside or askew in its slot, its plastic a shade off */
     Random jr((int)(r.getX() * 13.0f) * 7919 + (int)(r.getY() * 7.0f) + 11);
     const float jx = (jr.nextFloat() - 0.5f) * 1.8f, jy = (jr.nextFloat() - 0.5f) * 1.2f, jang = (jr.nextFloat() - 0.5f) * 0.045f;
@@ -640,49 +640,10 @@ void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base,
         Path p; p.startNewSubPath(a); p.lineTo(b); p.lineTo(c); p.lineTo(d); p.closeSubPath();
         g.setColour(col); g.fillPath(p);
     };
-    const float fy0 = stepB, fy1 = y0 + h;
-    quad({x0, fy0}, {lx0, fy0}, {lx0, ly1}, {x0, fy1}, shade(1.04f));                 /* left slope: towards the lamp */
-    quad({lx1, fy0}, {x0 + w, fy0}, {x0 + w, fy1}, {lx1, ly1}, shade(0.80f));         /* right slope: away */
-    quad({x0, fy1}, {lx0, ly1}, {lx1, ly1}, {x0 + w, fy1}, shade(0.86f));             /* front slope */
-    g.setGradientFill(ColourGradient(shade(1.00f), 0.0f, fy0, shade(0.95f), 0.0f, ly1, false));
-    g.fillRect(Rectangle<float>(lx0, fy0, lx1 - lx0, ly1 - fy0));                      /* the landing */
-    g.setColour(shade(0.74f));                                                         /* the step's face, under the block */
-    g.fillRect(Rectangle<float>(x0, backB, w, stepB - backB));
-    g.setGradientFill(ColourGradient(shade(1.07f), 0.0f, y0, shade(1.0f), 0.0f, backB, false));
-    g.fillRoundedRectangle(Rectangle<float>(x0, y0, w, backB - y0 + 0.5f), 1.2f);       /* the back block's top */
-    /* the grain: the slopes moulded rough, the tops a fine matte */
-    {
-        Random rnd((int)(x0 * 31.0f + y0 * 17.0f));
-        const int n = (int)(w * h * 0.9f);
-        for (int i = 0; i < n; i++) {
-            float px = x0 + rnd.nextFloat() * w, py = y0 + rnd.nextFloat() * h;
-            bool slope = py > stepB && (px < lx0 || px > lx1 || py > ly1);
-            float a = (slope ? 0.04f + 0.04f * rnd.nextFloat() : 0.02f + 0.02f * rnd.nextFloat()) * (base.getBrightness() < 0.3f ? 0.35f : 1.0f);
-            g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(a));
-            g.fillRect(px, py, 1.0f / sc, 1.0f / sc);
-        }
-    }
-    if (grime > 0.15f) {                 /* (where the finger lands: a little grime, a shine worn in) */
-        auto pc = Point<float>(k.getCentreX() + (jr.nextFloat() - 0.5f) * w * 0.2f, (stepB + ly1) * 0.5f);
-        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.10f * grime), pc.x, pc.y, Colours::transparentBlack, pc.x + w * 0.35f, pc.y, true));
-        g.fillEllipse(Rectangle<float>(w * 0.7f, (ly1 - stepB) * 1.1f).withCentre(pc));
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.07f * grime), pc.x - 1.0f, pc.y - 1.0f, Colours::transparentWhite, pc.x + w * 0.2f, pc.y, true));
-        g.fillEllipse(Rectangle<float>(w * 0.4f, (ly1 - stepB) * 0.6f).withCentre(pc.translated(-1.0f, -1.0f)));
-    }
-    /* the edges: lit towards the lamp, dark away */
-    g.setColour(Colours::white.withAlpha(0.35f));
-    g.drawLine(x0 + 1.0f, y0 + 0.6f, x0 + w - 1.5f, y0 + 0.6f, 0.8f);                 /* back block's top edge */
-    g.drawLine(x0 + 0.6f, y0 + 1.0f, x0 + 0.6f, backB, 0.8f);
-    g.setColour(Colours::white.withAlpha(0.22f));
-    g.drawLine(lx0, fy0 + 0.4f, lx1, fy0 + 0.4f, 0.7f);                                /* landing's back edge */
-    g.drawLine(lx0, fy0, lx0, ly1, 0.6f);                                              /* its left fold */
-    g.setColour(Colours::black.withAlpha(0.22f));
-    g.drawLine(lx1, fy0, lx1, ly1, 0.6f);
-    g.drawLine(lx0, ly1, lx1, ly1, 0.6f);
-    g.setColour(Colours::black.withAlpha(0.55f));
-    g.drawRoundedRectangle(k, 1.2f, 0.8f);
+    juce::ignoreUnused(shade, quad, grime, stepB);
+    rvart::stepKeyBody(g, k, base, down, (int)(x0 * 3.0f + y0));   /* (the key itself: rendered, lit per pixel) */
     if (over && !down) {
-        g.setColour(Colours::white.withAlpha(0.05f));
+        g.setColour(Colours::white.withAlpha(0.04f));
         g.fillRoundedRectangle(k, 1.2f);
     }
     if (hasLed) {                        /* the LED: a red dome in its hole in the back block */

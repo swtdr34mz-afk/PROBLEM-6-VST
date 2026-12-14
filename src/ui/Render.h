@@ -39,6 +39,7 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
 /* a square button: its plastic cap (style 0 light, 1 dark, 2 the Rev2's frosted blue-grey), pressed or not, its use;
  * r the cap */
 juce::AffineTransform keyJitter(juce::Rectangle<float> r, juce::Point<float> at = {});   /* (at: where r's component sits on the panel) */   /* a black key's own small offset and turn (its cap, its lens alike) */
+void stepKeyBody(juce::Graphics &g, juce::Rectangle<float> k, juce::Colour base, bool down, int seed);   /* the classic's stepped program key, rendered */
 void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool down, int seed);
 
 } // namespace rvart

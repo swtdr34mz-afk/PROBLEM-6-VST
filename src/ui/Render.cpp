@@ -155,7 +155,7 @@ V3 chrome(V3 n, float ax, float ay)
 
 /* plain pointers, freed with the last window (never function statics: the host may unload the DLL under its loader lock) */
 struct Store {
-    std::map<juce::int64, juce::Image> knobs, buttons;
+    std::map<juce::int64, juce::Image> knobs, buttons, steps;
 };
 Store *store = nullptr;
 Store &get() { if (store == nullptr) store = new Store(); return *store; }
@@ -925,6 +925,98 @@ juce::AffineTransform keyJitter(juce::Rectangle<float> r, juce::Point<float> at)
     float dx = (j.nextFloat() - 0.5f) * r.getWidth() * 0.035f, dy = (j.nextFloat() - 0.5f) * r.getHeight() * 0.05f;
     float a = (j.nextFloat() - 0.5f) * 0.035f;
     return juce::AffineTransform::rotation(a, r.getCentreX(), r.getCentreY()).translated(dx, dy);
+}
+
+/* The classic's stepped program key, rendered: a moulded block - its back half high (the LED's), then a step down to
+ * a lower front whose flat landing falls away to the three outer edges - every edge rounded, the plastic a smooth
+ * matte with a faint grain, shaded by the lamp per pixel; its soft shadow on the panel. (k: the key; base: its plastic) */
+void stepKeyBody(juce::Graphics &g, juce::Rectangle<float> k, juce::Colour base, bool down, int seed)
+{
+    using namespace juce;
+    const bool hq = isHQ();
+    const int NS = hq ? 4 : 1;
+    const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const float m = 8.0f;
+    const int W = (int)std::ceil((k.getWidth() + 2 * m) * sc), Hh = (int)std::ceil((k.getHeight() + 2 * m) * sc);
+    auto &made = get().steps;
+    const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)Hh << 32) | ((juce::int64)(base.getARGB() & 0xffffff) << 4)
+                            | ((juce::int64)(down ? 1 : 0) << 3) | ((juce::int64)hq << 2) | (juce::int64)(seed & 3);
+    auto it = made.find(key);
+    if (it == made.end()) {
+        auto lin = [](uint8 c) { float v = (float)c / 255.0f; return std::pow(v, 2.2f); };
+        const V3 alb{ lin(base.getRed()), lin(base.getGreen()), lin(base.getBlue()) };
+        const float hw = k.getWidth() * 0.5f * sc, hh = k.getHeight() * 0.5f * sc, H = jmin(hw, hh) * 0.95f;
+        const float rr = 1.6f * sc;                                  /* (the edges' rounding) */
+        auto height = [&](float x, float y) -> float {
+            float ax = std::fabs(x), ey = y + hh;                    /* (from the back edge, down) */
+            if (ax > hw || ey < 0.0f || ey > 2.0f * hh) return 0.0f;
+            float edge = jmin(hw - ax, jmin(ey, 2.0f * hh - ey));   /* (to the outline) */
+            float round = jmin(1.0f, edge / rr);
+            round = std::sqrt(jmax(0.0f, round * (2.0f - round)));
+            float backEnd = 2.0f * hh * 0.44f, z;
+            if (ey < backEnd) z = H;
+            else if (ey < backEnd + 0.06f * hh) z = H - (H * 0.22f) * sstep(backEnd, backEnd + 0.06f * hh, ey);   /* (the step) */
+            else {
+                float lw = hw * 0.66f, ly = 2.0f * hh * 0.80f;       /* (the landing, then the slopes out) */
+                float out = jmax(jmax(ax - lw, 0.0f) / (hw - lw), jmax(ey - ly, 0.0f) / (2.0f * hh - ly));
+                z = H * 0.78f - H * 0.38f * jmin(1.0f, out);
+            }
+            return z * round;
+        };
+        Random vr(seed * 131 + 7);
+        const float use = 0.2f + 0.6f * vr.nextFloat() * vr.nextFloat();
+        const float pX = (vr.nextFloat() - 0.5f) * 0.25f * hw, pY = hh * (0.35f + 0.15f * (vr.nextFloat() - 0.5f));
+        Image img(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
+        {
+            Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+            const float cx = (float)W * 0.5f, cy = (float)Hh * 0.5f + (down ? 0.6f * sc : 0.0f);
+            const float lx = -LAMPS[0].x / LAMPS[0].z, ly = -LAMPS[0].y / LAMPS[0].z;
+            rows(Hh, [&](int py) {
+                for (int px = 0; px < W; px++) {
+                    V3 acc{ 0, 0, 0 };
+                    float cov = 0.0f, sh = 0.0f;
+                    for (int sub = 0; sub < NS; sub++) {
+                        float x = (float)px + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)(sub & 1)) - cx;
+                        float y = (float)py + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)(sub >> 1)) - cy;
+                        float z = height(x, y);
+                        if (z <= 0.0f) {
+                            /* the panel: the key's soft shadow (the lamp's way), a dark seam round its foot */
+                            float best = 0.0f;
+                            for (int t = 1; t <= 6; t++) {
+                                float hz = H * (float)t / 6.0f, hh2 = height(x - lx * hz, y - ly * hz);
+                                if (hh2 >= hz * 0.9f) best = jmax(best, 1.0f - (float)(t - 1) / 7.0f);
+                            }
+                            float ao = 0.0f;
+                            for (float d : { 1.0f, 2.5f, 4.0f })
+                                if (height(x + d * sc, y) > 0.0f || height(x - d * sc, y) > 0.0f || height(x, y + d * sc) > 0.0f || height(x, y - d * sc) > 0.0f)
+                                    ao += 0.12f;
+                            sh += jmin(0.9f, 0.45f * best + ao);
+                            continue;
+                        }
+                        const float e = 0.5f * sc;
+                        float dx = (height(x + e, y) - height(x - e, y)) / (2.0f * e), dy = (height(x, y + e) - height(x, y - e)) / (2.0f * e);
+                        V3 n = nrm({ -dx, -dy, 1.0f });
+                        float gx = hash2((int)(x * 1.1f), (int)(y * 1.1f), seed) - 0.5f;   /* (the moulding's faint grain) */
+                        n = nrm({ n.x + gx * 0.02f, n.y, n.z });
+                        float pol = use * (1.0f - sstep(0.1f * hw, 0.7f * hw, std::hypot(x - pX, y - pY)));   /* (where the finger lands) */
+                        V3 a = alb;
+                        float grime = (1.0f - sstep(0.0f, 2.0f * sc, z < H * 0.5f ? 0.0f : 9.0f)) * 0.0f;
+                        (void)grime;
+                        V3 s2 = shade(n, a, 0.06f + 0.18f * pol, 10.0f + 30.0f * pol, 0.05f);
+                        acc = { acc.x + s2.x, acc.y + s2.y, acc.z + s2.z };
+                        cov += 1.0f;
+                    }
+                    V3 col = cov > 0.0f ? V3{ acc.x / cov, acc.y / cov, acc.z / cov } : V3{ 0, 0, 0 };
+                    float a = cov / (float)NS, shA = sh / (float)NS;
+                    if (a <= 0.0f && shA < 0.003f) continue;
+                    *(juce::PixelARGB *)bd.getPixelPointer(px, py) = px4(col, a, shA);
+                }
+            });
+        }
+        it = made.emplace(key, img).first;
+    }
+    g.setOpacity(1.0f);
+    g.drawImage(it->second, k.expanded(m), RectanglePlacement::stretchToFit);
 }
 
 } // namespace rvart
