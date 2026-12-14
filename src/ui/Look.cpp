@@ -6,6 +6,171 @@
 #include "../SectionZoom.h"
 #include "BinaryData.h"
 
+/* ---- the powder coat and the lamp mirrored in it (from SAUNA / HOLYMOLY: pebbled satin coat, per-pixel glint) ---- */
+#include <thread>
+#include <map>
+namespace p67coat {
+namespace
+{
+static std::vector<float> coatHeight(float sc, juce::Random &rnd)
+{
+    using namespace juce;
+    const int T = 512;
+    std::vector<float> h((size_t)(T * T), 0.0f);
+    const float spacing = jmax(1.6f, 1.05f * sc);
+    const int n = (int)((float)T / spacing);
+    const float cell = (float)T / (float)n;
+    for (int gy = 0; gy < n; gy++)
+        for (int gx = 0; gx < n; gx++) {
+            float cx = ((float)gx + 0.2f + 0.6f * rnd.nextFloat()) * cell, cy = ((float)gy + 0.2f + 0.6f * rnd.nextFloat()) * cell;
+            float rad = cell * (0.42f + 0.18f * rnd.nextFloat()), amp = 0.7f + 0.5f * rnd.nextFloat();
+            int x0 = (int)std::floor(cx - rad * 1.8f), x1 = (int)std::ceil(cx + rad * 1.8f);
+            int y0 = (int)std::floor(cy - rad * 1.8f), y1 = (int)std::ceil(cy + rad * 1.8f);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++) {
+                    float dx = ((float)x - cx) / rad, dy = ((float)y - cy) / rad, e = dx * dx + dy * dy;
+                    if (e < 3.2f)
+                        h[(size_t)(((y % T + T) % T) * T + ((x % T + T) % T))] += amp * std::exp(-e);
+                }
+        }
+    return h;
+}
+
+static juce::Image makeCoat(float sc)
+{
+    using namespace juce;
+    const int T = 512;
+    Random rnd(7719);
+    auto h = coatHeight(sc, rnd);
+    Image im(Image::ARGB, T, T, true);
+    Image::BitmapData bd(im, Image::BitmapData::writeOnly);
+    const float LX = -0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
+    const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
+    const float soft = jlimit(0.55f, 1.0f, sc * 0.5f);   /* (at one pixel a unit the bumps are pixels: quieter) */
+    for (int y = 0; y < T; y++)
+        for (int x = 0; x < T; x++) {
+            float dx = h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)];
+            float dy = h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)];
+            float nx = -dx * k, ny = -dy * k, nl = std::sqrt(nx * nx + ny * ny + 1.0f);
+            float v = (nx * lx + ny * ly + lz) / nl - lz + (rnd.nextFloat() - 0.5f) * 0.05f;
+            /* (a fine satin coat: the grain felt more than seen - never a crinkle or a stone) */
+            Colour c = v > 0.0f ? Colour(0xffe8e6e0).withAlpha(soft * jmin(0.03f, v * 0.08f)) : Colours::black.withAlpha(soft * jmin(0.12f, -v * 0.22f));   /* (PROBLEM 6: finer, a satin felt more than seen) */
+            bd.setPixelColour(x, y, c);
+        }
+    return im;
+}
+
+/* the studio lamp mirrored in the powder coat, worked out per pixel of the sheet at the coat tile's own density (so
+ * every bump of the coat is the bump that catches it): the lamp a soft box up to the left, a little above the panel;
+ * the eye in front of it at a desk's distance. Each point mirrors the way between the two (its half vector); the
+ * coat's satin top blurs the box into a broad soft patch (a wide lobe), and inside it the crowns of the coat's bumps
+ * turned to that way catch more of it than the hollows - the structure shows in the light, as on a real coat.
+ * Dielectric: the reflection is the lamp's own white, not the coat's colour. Premultiplied white, over the coat */
+static juce::Image makeGlint(float tileSc, int W, int H)
+{
+    using namespace juce;
+    const int T = 512;
+    Random rnd(7719);
+    auto h = coatHeight(tileSc, rnd);
+    std::vector<float> nxs((size_t)(T * T)), nys((size_t)(T * T));
+    const float k = 0.9f;
+    for (int y = 0; y < T; y++)
+        for (int x = 0; x < T; x++) {
+            nxs[(size_t)(y * T + x)] = -(h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)]) * k;
+            nys[(size_t)(y * T + x)] = -(h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)]) * k;
+        }
+    Image im(Image::ARGB, W, H, true);
+    Image::BitmapData bd(im, Image::BitmapData::writeOnly);
+    const float Wf = (float)W, Hf = (float)H;
+    /* (the lamp: up left, a little in front, about half the sheet's width above it; the eye: in front, above the
+     *  middle, a panel's width and a half away - all in the sheet's own pixels) */
+    const float D = 1.5f * Wf, Ex = 0.5f * Wf, Ey = 0.5f * Hf + D * 0.36f, Ez = D;
+    /* (the lamp placed where the flat sheet mirrors it at the left side, by the logo: P mirrored about the sheet along
+     *  the eye's line, a third of the way to the eye's height) */
+    const float Px = 0.16f * Wf, Py = 0.28f * Hf, t = 0.36f;   /* (PROBLEM 6: the lamp upper left) */
+    const float Lx = Px - t * (Ex - Px), Ly = Py - t * (Ey - Py), Lz = t * Ez;
+    auto nrm3 = [](float &x, float &y, float &z) { float l = std::sqrt(x * x + y * y + z * z); x /= l; y /= l; z /= l; };
+    const int nThreads = jlimit(1, 8, (int)std::thread::hardware_concurrency());
+    std::vector<std::thread> th;
+    for (int t = 0; t < nThreads; t++)
+        th.emplace_back([&, t] {
+            for (int y = t; y < H; y += nThreads) {
+                for (int x = 0; x < W; x++) {
+                    float lx = Lx - x, ly = Ly - y, lz = Lz, vx = Ex - x, vy = Ey - y, vz = Ez;
+                    nrm3(lx, ly, lz); nrm3(vx, vy, vz);
+                    float hx = lx + vx, hy = ly + vy, hz = lz + vz;
+                    nrm3(hx, hy, hz);
+                    /* the satin top: a broad lobe round the flat sheet's mirror way */
+                    float macro = std::pow(jmax(0.0f, hz), 60.0f);
+                    if (macro < 0.004f) continue;
+                    /* the bumps: their own normals tilt the lobe; crowns towards the half vector brighter */
+                    size_t ti = (size_t)((y % T) * T + (x % T));
+                    float nx = nxs[ti], ny = nys[ti], nz = 1.0f;
+                    nrm3(nx, ny, nz);
+                    float nh = jmax(0.0f, nx * hx + ny * hy + nz * hz);
+                    float micro = std::pow(nh, 70.0f) / jmax(0.02f, std::pow(hz, 70.0f));   /* (relative to the flat: >1 on a crown) */
+                    float fres = 0.04f + 0.96f * std::pow(1.0f - jmax(0.0f, vz), 5.0f);
+                    float a = macro * (0.12f + 0.07f * jlimit(0.0f, 2.5f, micro)) * (0.8f + 4.0f * fres);
+                    a = jlimit(0.0f, 0.30f, a);
+                    if (a < 0.003f) continue;
+                    uint8 A = (uint8)(a * 255.0f);
+                    auto *p = bd.getPixelPointer(x, y);
+                    p[0] = (uint8)(A * 0.98f); p[1] = A; p[2] = A; p[3] = A;   /* (B, G, R, A: the lamp a hair warm) */
+                }
+            }
+        });
+    for (auto &t : th) t.join();
+    return im;
+}
+
+std::map<int, juce::Image> *coatCache = nullptr;
+std::map<juce::int64, juce::Image> *glintCache = nullptr;
+} // namespace
+
+static void coatSheet(juce::Graphics &g, juce::Rectangle<float> r, float sc, juce::Colour base, bool fill)
+{
+    using namespace juce;
+    if (coatCache == nullptr) coatCache = new std::map<int, Image>();
+    if (glintCache == nullptr) glintCache = new std::map<juce::int64, Image>();
+    if (fill) {
+    g.setColour(base);
+    g.fillRect(r);
+    }
+    Random rnd(1923);   /* the coat thicker and thinner in large soft patches */
+    for (int i = 0; i < (int)(r.getWidth() * r.getHeight() / 30000.0f); i++) {
+        float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight();
+        float s = 40.0f + rnd.nextFloat() * 180.0f;
+        Colour c = rnd.nextFloat() < 0.5f ? base.brighter(0.25f) : base.darker(0.35f);
+        ColourGradient cg(c.withAlpha(0.10f), x, y, c.withAlpha(0.0f), x + s, y, true);
+        g.setGradientFill(cg);
+        g.fillEllipse(x - s, y - s, s * 2.0f, s * 2.0f);
+    }
+    {
+        int key = jlimit(4, 32, (int)std::lround(sc * 4.0f));
+        auto it = coatCache->find(key);
+        if (it == coatCache->end())
+            it = coatCache->emplace(key, makeCoat((float)key / 4.0f)).first;
+        Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(r.toNearestInt());
+        float k = 4.0f / (float)key;
+        g.setFillType(FillType(it->second, AffineTransform::scale(k).translated(r.getX(), r.getY())));
+        g.fillRect(r);
+        const int W = (int)std::ceil(r.getWidth() / k), H = (int)std::ceil(r.getHeight() / k);
+        const juce::int64 gk = ((juce::int64)key << 40) | ((juce::int64)W << 20) | (juce::int64)H;
+        auto gi = glintCache->find(gk);
+        if (gi == glintCache->end()) {
+            glintCache->clear();
+            gi = glintCache->emplace(gk, makeGlint((float)key / 4.0f, W, H)).first;
+        }
+        g.drawImageTransformed(gi->second, AffineTransform::scale(k).translated(r.getX(), r.getY()));
+    }
+    /* the light across the sheet: brighter toward the lamp (upper right), falling away to the lower left */
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.05f), r.getX(), r.getY(), Colours::black.withAlpha(0.20f), r.getRight(), r.getBottom(), false));
+    g.fillRect(r);
+}
+
+} // namespace p67coat
+
 namespace p67
 {
 /* the fonts and the tag: plain pointers, made when first drawn and freed when the last editor closes (UiResources).
@@ -1043,40 +1208,8 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
     else
         g.setGradientFill(ColourGradient(col::panelTop, 0.0f, r.getY(), col::panelBottom, 0.0f, r.getBottom(), false));
     g.fillRect(r);
-    if (rendered) {                      /* the powder coat's clouding: soft lighter and darker patches across the sheet */
-        const int cw = jmax(8, (int)(r.getWidth() / 5.0f)), ch = jmax(8, (int)(r.getHeight() / 5.0f));
-        Image cl(Image::ARGB, cw, ch, true);
-        Random cr(seed + 77);
-        float ph[8];
-        for (auto &v : ph) v = cr.nextFloat() * 6.28f;
-        for (int y = 0; y < ch; y++)
-            for (int x = 0; x < cw; x++) {
-                float u = (float)x / (float)cw, v = (float)y / (float)ch;
-                float n = 0.0f, amp = 1.0f, f = 3.0f;
-                for (int o = 0; o < 4; o++, amp *= 0.55f, f *= 2.1f)
-                    n += amp * std::sin(u * f * 6.28f + ph[o] + 1.7f * std::sin(v * f * 4.1f + ph[o + 4]))
-                             * std::sin(v * f * 5.3f + ph[(o + 2) & 7] + 1.3f * std::sin(u * f * 3.7f + ph[o]));
-                float a = jlimit(-1.0f, 1.0f, n * 0.8f);
-                cl.setPixelAt(x, y, (a > 0 ? Colours::white : Colours::black).withAlpha(std::abs(a) * (a > 0 ? 0.035f : 0.06f)));
-            }
-        g.drawImage(cl, r, RectanglePlacement::stretchToFit);
-        /* the powder coat's fine sand grain, at the screen's own pixels (sharp on a 4K screen too) */
-        const float psc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-        Image tile(Image::ARGB, 256, 256, true);
-        {
-            Image::BitmapData bd(tile, Image::BitmapData::writeOnly);
-            Random tr(seed + 5);
-            for (int y = 0; y < 256; y++)
-                for (int x = 0; x < 256; x++) {
-                    float n = tr.nextFloat() - 0.5f;
-                    float a = std::abs(n) * 0.13f;
-                    if (tr.nextFloat() > 0.996f) { n = 0.5f; a = 0.10f + 0.10f * tr.nextFloat(); }   /* (a brighter fleck now and then) */
-                    bd.setPixelColour(x, y, (n > 0 ? Colours::white : Colours::black).withAlpha(a));
-                }
-        }
-        g.setFillType(FillType(tile, AffineTransform::scale(1.0f / psc)));
-        g.fillRect(r);
-    }
+    if (rendered)                        /* the powder coat, the lamp mirrored in it pixel by pixel */
+        p67coat::coatSheet(g, r, jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), Colour(0xff2e2f32), false);
     Random rnd(seed);                    /* a matte finish */
     for (int i = 0; i < dots; i++) {
         float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight();

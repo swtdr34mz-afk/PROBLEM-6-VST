@@ -28,7 +28,7 @@ inline float hash2(int x, int y, int s)
 V3 LAMP = nrm({ LX * 0.62f, LY * 0.62f, 0.78f });
 V3 FILL = nrm({ 0.55f, 0.35f, 0.75f });                       /* (the room: dim, from the other side and in front) */
 V3 LAMPS[16];                                                 /* (the lamp a broad box: directions spread over it) */
-float HARD = 0.55f;                                           /* (0: a big soft box, 1: a small hard lamp) */
+float HARD = 0.35f;                                           /* (0: a big soft box, 1: a small hard lamp) */
 const V3 EYE = nrm({ 0.0f, VIEW_TAN, 1.0f });
 
 /* a surface's light, per colour channel: n its normal, alb (linear), ks/shin its gloss */

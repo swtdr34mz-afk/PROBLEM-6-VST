@@ -24,7 +24,7 @@ void setHQ(bool hq);
 bool isHQ();
 /* the light: the lamp's place (u, v: -1..1 across the panel), its colour (warm > 0), hardness, the room's brightness,
  * the corners' shade. Scenes: STUDIO, DAYLIGHT, EVENING, STAGE, NIGHT. */
-struct Light { float u = -0.36f, v = -0.45f, warm = 0.08f, hard = 0.55f, room = 1.0f, vignette = 0.0f; int scene = 0; bool custom = false; };
+struct Light { float u = -0.36f, v = -0.45f, warm = 0.08f, hard = 0.35f, room = 1.0f, vignette = 0.0f; int scene = 0; bool custom = false; };
 void setLight(const Light &l);
 const Light &light();
 void lightVector(float &x, float &y, float &z);
