@@ -673,8 +673,8 @@ void drawSegGlass(juce::Graphics &g, juce::Rectangle<float> r)
     {
         float wx = r.getX() + w * (0.55f + 0.3f * rnd.nextFloat()), wy = r.getY() + h * (0.05f + 0.15f * rnd.nextFloat());
         float rx = jmax(h * 1.2f, w * 0.30f);
-        ColourGradient wg(Colour(0xffe8f0ff).withAlpha(0.075f), wx, wy, Colour(0xffe8f0ff).withAlpha(0.0f), wx + rx, wy, true);
-        wg.addColour(0.45, Colour(0xffe8f0ff).withAlpha(0.04f));
+        ColourGradient wg(Colour(0xffe8f0ff).withAlpha(0.11f), wx, wy, Colour(0xffe8f0ff).withAlpha(0.0f), wx + rx, wy, true);
+        wg.addColour(0.55, Colour(0xffe8f0ff).withAlpha(0.07f));
         g.setGradientFill(wg);
         g.fillEllipse(Rectangle<float>(rx * 2.0f, rx * 1.1f).withCentre({ wx, wy }));
     }
@@ -688,9 +688,11 @@ void drawSegGlass(juce::Graphics &g, juce::Rectangle<float> r)
         band.lineTo(bx + bw, r.getBottom());
         band.closeSubPath();
         ColourGradient bg(Colours::white.withAlpha(0.0f), bx, r.getY(), Colours::white.withAlpha(0.0f), bx + bw + h * 0.45f, r.getY(), false);
-        bg.addColour(0.30, Colours::white.withAlpha(0.035f));
-        bg.addColour(0.50, Colours::white.withAlpha(0.065f));
-        bg.addColour(0.70, Colours::white.withAlpha(0.035f));
+        bg.addColour(0.30, Colours::white.withAlpha(0.02f));
+        bg.addColour(0.40, Colours::white.withAlpha(0.10f));
+        bg.addColour(0.50, Colours::white.withAlpha(0.13f));
+        bg.addColour(0.62, Colours::white.withAlpha(0.10f));
+        bg.addColour(0.72, Colours::white.withAlpha(0.02f));
         g.setGradientFill(bg);
         g.fillPath(band);
         g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), 0.0f, r.getY() + h * 0.4f, Colours::black.withAlpha(0.10f), 0.0f, r.getBottom(), false));
