@@ -677,7 +677,7 @@ void drawKeycap(juce::Graphics &g, juce::Rectangle<float> r, bool led, bool hasL
     }
     using namespace juce;
     if (rendered) {                      /* the classic's stepped keys (grey, black; red for WRITE) */
-        drawStepKey(g, r, dark ? Colour(0xff1f2023) : Colour(0xffa4a5a8), led, hasLed, down, over);
+        drawStepKey(g, r, dark ? Colour(0xff1f2023) : Colour(0xff7c7e81), led, hasLed, down, over);   /* (the grey of the photos: a mid grey, not white) */
         return;
     }
     g.setColour(Colour(0xff050505));     /* the gap around it */
