@@ -45,7 +45,7 @@ inline bool rendered = false;
 /* the scale printed round a knob (its square) */
 void drawKnobScale(juce::Graphics &, juce::Rectangle<float> r, float a0, float a1, bool bipolar);
 /* over a rendered button's cap: lit red, pressed, under the mouse */
-void drawButtonLight(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over);
+void drawButtonLight(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Point<float> at = {});
 /* an end cheek of dark anodised, brushed aluminium (right: the right one) */
 void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int seed);
 void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base, bool led, bool hasLed, bool down, bool over);

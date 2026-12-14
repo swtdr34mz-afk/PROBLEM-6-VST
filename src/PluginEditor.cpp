@@ -31,7 +31,7 @@ public:
     {
         auto lg = getLocalBounds().toFloat().removeFromLeft((float)BW).removeFromBottom(14.0f);
         if (p67::rendered)               /* (its body is in the panel's picture) */
-            drawButtonLight(g, cap(), false, down, isMouseOver());
+            drawButtonLight(g, cap(), false, down, isMouseOver(), getPosition().toFloat());
         else
             drawButton(g, cap(), false, down, isMouseOver());
         drawLegend(g, "SELECT", lg);
@@ -381,7 +381,7 @@ public:
     {
         if (labelOf)
             label = labelOf();
-        drawButtonLight(g, cap(), isOn(), down, isMouseOver());
+        drawButtonLight(g, cap(), isOn(), down, isMouseOver(), getPosition().toFloat());
         drawLegend(g, label, getLocalBounds().toFloat().removeFromBottom(15.0f), 9.0f);
     }
     void mouseDown(const juce::MouseEvent &e) override

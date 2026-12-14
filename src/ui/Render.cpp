@@ -812,7 +812,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)Hh * 0.5f;
             const float lx = -LAMPS[0].x / LAMPS[0].z, ly = -LAMPS[0].y / LAMPS[0].z;   /* (the shadow's way, per unit height) */
-            const float capH = ((dark ? 5.0f : 3.2f) * sc - sink) * shOff;   /* (the black keys stand clear: a real cap) */
+            const float capH = ((dark ? 8.0f : 3.2f) * sc - sink) * shOff;   /* (the black keys stand clear: a real cap) */
             rows(Hh, [&](int py) {
                 for (int px = 0; px < W; px++) {
                     V3 acc{ 0, 0, 0 };
@@ -828,6 +828,44 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
                             float soft = 0.42f * (1.0f - sstep(-0.5f * sc, 2.6f * sc, ds));
                             float ao = 0.30f * (1.0f - sstep(0.0f, 2.2f * sc, dd));
                             sh += jmin(1.0f, jmax(gap, soft + ao));
+                            continue;
+                        }
+                        if (dark) {
+                            /* the Prophet-6's key: a real block of black satin plastic seen a little from the front -
+                             * its top (the upper three quarters, a frosted lens set in it: Look's drawButtonLight) and,
+                             * below it, its front wall going down to the panel; the edges between them rounded,
+                             * catching the room */
+                            const float topH = hh * 0.74f, topCy = -hh + topH;
+                            float dt = box(x, y - topCy, hw, topH, rad);
+                            V3 nn, al{ base.x, base.y, base.z };
+                            float ks, shin;
+                            if (dt <= 0.0f) {
+                                float in2 = -dt, bv = jmin(2.2f * sc, topH * 0.35f);
+                                float ex = x - jlimit(-hw + rad + bv, hw - rad - bv, x), ey = (y - topCy) - jlimit(-topH + rad + bv, topH - rad - bv, y - topCy);
+                                float el = std::sqrt(ex * ex + ey * ey);
+                                nn = { 0, 0, 1 };
+                                if (in2 < bv && el > 0.0f) {
+                                    float t = 1.0f - in2 / bv, a2 = 1.2f * t * t;
+                                    nn = nrm({ std::sin(a2) * ex / el, std::sin(a2) * ey / el, std::cos(a2) });
+                                }
+                                float gx2 = hash2((int)(x * 1.3f), (int)(y * 1.3f), seed) - 0.5f;
+                                nn = nrm({ nn.x + gx2 * 0.03f, nn.y, nn.z });
+                                ks = 0.04f + (in2 < bv ? 0.16f * (1.0f - in2 / bv) : 0.0f) + 0.06f * use;
+                                al = { al.x * 0.6f, al.y * 0.6f, al.z * 0.6f };   /* (the satin black top) */
+                                shin = 22.0f;
+                            } else {
+                                /* the front wall: faces the viewer and the floor, darker; its side corners rounded */
+                                float side = jmax(0.0f, std::fabs(x) - (hw - rad * 2.5f)) / (rad * 2.5f);
+                                float wv = (y - (topCy + topH)) / jmax(1.0f, hh - (topCy + topH));   /* (0 at its top, 1 at the foot) */
+                                nn = nrm({ (x > 0 ? 1.0f : -1.0f) * side * 0.8f, 0.85f, 0.35f + 0.25f * (1.0f - wv) });
+                                al = { al.x * (0.9f - 0.3f * wv), al.y * (0.9f - 0.3f * wv), al.z * (0.9f - 0.3f * wv) };
+                                ks = 0.10f * (1.0f - wv);
+                                shin = 14.0f;
+                            }
+                            V3 s2 = shade(nn, al, ks, shin, 0.05f);
+                            if (down) s2 = { s2.x * 0.93f, s2.y * 0.93f, s2.z * 0.93f };
+                            acc = { acc.x + s2.x, acc.y + s2.y, acc.z + s2.z };
+                            cov += 1.0f;
                             continue;
                         }
                         float in = -dd, bevel = jmin((dark ? 3.6f : 2.6f) * sc, hh * 0.4f);
@@ -872,7 +910,17 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
         it = made.emplace(key, img).first;
     }
     g.setOpacity(1.0f);
+    Graphics::ScopedSaveState ss(g);
+    if (dark)                            /* (each key a hair off its place and turned, as hand-fitted keys sit) */
+        g.addTransform(keyJitter(r));
     g.drawImage(it->second, r.expanded(m), RectanglePlacement::stretchToFit);
+}
+juce::AffineTransform keyJitter(juce::Rectangle<float> r, juce::Point<float> at)
+{
+    juce::Random j((int)((r.getX() + at.x) * 13.0f) * 7919 + (int)((r.getY() + at.y) * 17.0f) * 104729 + 5);
+    float dx = (j.nextFloat() - 0.5f) * r.getWidth() * 0.035f, dy = (j.nextFloat() - 0.5f) * r.getHeight() * 0.05f;
+    float a = (j.nextFloat() - 0.5f) * 0.035f;
+    return juce::AffineTransform::rotation(a, r.getCentreX(), r.getCentreY()).translated(dx, dy);
 }
 
 } // namespace rvart

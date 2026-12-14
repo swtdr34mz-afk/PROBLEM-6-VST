@@ -180,7 +180,7 @@ void Look::drawRotarySlider(juce::Graphics &g, int x, int y, int w, int h, float
 /* --------------------------------------------------------------------------- the pieces --- */
 /* over a rendered dark cap: lit, red glowing through its fine grid (brightest in the middle), the glow
  * spilling on the panel round it; pressed a hair darker; under the mouse a faint sheen */
-void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down, bool over)
+void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Point<float> at)
 {
     if (lcd::active) {                   /* the LCD: a frame, its inside filled when on */
         juce::ignoreUnused(down, over);
@@ -194,7 +194,10 @@ void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool 
     if (rendered) {
         /* the Prophet-6's: a black cap with a small frosted lens set in its middle; lit, only the lens glows (from
          * inside: its middle near white, cyan towards its rim), a faint spill on the cap round it */
-        auto lens = face.reduced(face.getWidth() * 0.14f, face.getHeight() * 0.27f);
+        Graphics::ScopedSaveState jss(g);
+        g.addTransform(rvart::keyJitter(r, at));   /* (the lens sits where its key sits) */
+        auto top = face.withHeight(face.getHeight() * 0.74f);   /* (the key's top: buttonBody draws its front wall below) */
+        auto lens = top.reduced(top.getWidth() * 0.09f, top.getHeight() * 0.17f);
         const float rr = jmin(2.0f, lens.getHeight() * 0.3f);
         g.setColour(Colours::black.withAlpha(0.55f));               /* (its seat in the cap) */
         g.fillRoundedRectangle(lens.expanded(1.0f), rr + 1.0f);
