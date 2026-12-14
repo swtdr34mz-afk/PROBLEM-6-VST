@@ -197,7 +197,7 @@ void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool 
         Graphics::ScopedSaveState jss(g);
         g.addTransform(rvart::keyJitter(r, at));   /* (the lens sits where its key sits) */
         auto top = face.withHeight(face.getHeight() * 0.88f);   /* (the key's top: buttonBody draws its front wall below) */
-        auto lens = top.reduced(top.getWidth() * 0.09f, top.getHeight() * 0.17f);
+        auto lens = top.reduced(top.getWidth() * 0.07f, top.getHeight() * 0.15f);   /* (the lens fills the top, a thin black rim round it) */
         const float rr = jmin(2.0f, lens.getHeight() * 0.3f);
         g.setColour(Colours::black.withAlpha(0.55f));               /* (its seat in the cap) */
         g.fillRoundedRectangle(lens.expanded(1.0f), rr + 1.0f);
@@ -211,7 +211,7 @@ void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool 
             g.setGradientFill(lit);
             g.fillRoundedRectangle(lens, rr);
         } else {
-            ColourGradient dk(Colour(0xff1c2a30), lens.getCentreX(), lens.getY(), Colour(0xff070a0c), lens.getCentreX(), lens.getBottom(), false);
+            ColourGradient dk(Colour(0xff2c3236), lens.getCentreX(), lens.getY(), Colour(0xff0c0e10), lens.getCentreX(), lens.getBottom(), false);   /* (off: smoked glass, a shade lighter than the cap) */
             g.setGradientFill(dk);
             g.fillRoundedRectangle(lens, rr);
         }
