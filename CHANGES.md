@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.9.20
 - Fixed crackling when turning up the reverb (or playing big chords): the output limiter was clipping. Voices now have headroom below it, so it only guards (no more compressor feel either). PROBLEM 6 is a little quieter overall, turn up MASTER VOL.
 
 ## 1.9.19
