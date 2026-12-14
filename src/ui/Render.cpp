@@ -509,7 +509,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     const Point<float> c = r.getCentre();
     const float R = knobR(d), H = R * (tone == BLACK ? KNOB_TALL : 0.6f);
     const bool light = tone == WHITE || tone == CYAN;
-    const float S = d * 1.5f;                                  /* (the picture: the knob and its shadow) */
+    const float S = d * 2.3f;                                  /* (the picture: the knob and its whole soft shadow, room to fade out) */
     const int W = (int)std::ceil(S * sc);
     auto &made = get().knobs;
     const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)seed;
@@ -560,8 +560,10 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             }
                         if (!hit || z <= 0.0f) {
                             /* the panel: the knob's shadow on it */
-                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) {   /* (once a pixel: its penumbra is its smoothing) */
-                                if (pixShade < 0.0f) pixShade = panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
+                            const float dist2 = sx * sx + sy * sy;
+                            if (dist2 < Rp * Rp * 5.0f) {   /* (once a pixel: its penumbra is its smoothing; faded out before the picture's edge) */
+                                if (pixShade < 0.0f) pixShade = panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL)
+                                                                * (1.0f - sstep(Rp * 1.6f, Rp * 2.2f, std::sqrt(dist2)));
                                 sh += pixShade;
                             }
                             continue;
@@ -786,7 +788,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
     const int NS = hq ? 4 : (g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? 1 : 2);
     if (!hq) seed = seed % 8;
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    const float m = 6.0f;
+    const float m = 14.0f;                /* (room for the key's soft shadow to fade out) */
     const int W = (int)std::ceil((r.getWidth() + 2 * m) * sc), Hh = (int)std::ceil((r.getHeight() + 2 * m) * sc);
     auto &made = get().buttons;
     const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)Hh << 32) | ((juce::int64)style << 29) | ((juce::int64)(down ? 1 : 0) << 28)
@@ -825,8 +827,10 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
                             /* the gap in the panel round it, the lamp's soft shadow (down and right), the room's */
                             float gap = dd < 0.9f * sc ? 0.6f : 0.0f;
                             float ds = box(x - lx * capH, y - ly * capH, hw, hh, rad);
-                            float soft = 0.42f * (1.0f - sstep(-0.5f * sc, 2.6f * sc, ds));
-                            float ao = 0.30f * (1.0f - sstep(0.0f, 2.2f * sc, dd));
+                            float soft = 0.42f * (1.0f - sstep(-1.0f * sc, (dark ? 6.0f : 3.5f) * sc, ds));   /* (a broad lamp: a soft penumbra) */
+                            float ao = 0.30f * (1.0f - sstep(0.0f, 3.0f * sc, dd));
+                            float edge = jmin(jmin((float)px, (float)(W - 1 - px)), jmin((float)py, (float)(Hh - 1 - py))) / (m * sc * 0.5f);
+                            soft *= jmin(1.0f, edge); ao *= jmin(1.0f, edge);   /* (never cut off at the picture's edge) */
                             sh += jmin(1.0f, jmax(gap, soft + ao));
                             continue;
                         }
