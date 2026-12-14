@@ -457,7 +457,7 @@ void drawStepKey(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour base,
         for (int i = 0; i < n; i++) {
             float px = x0 + rnd.nextFloat() * w, py = y0 + rnd.nextFloat() * h;
             bool slope = py > stepB && (px < lx0 || px > lx1 || py > ly1);
-            float a = (slope ? 0.10f + 0.10f * rnd.nextFloat() : 0.03f + 0.03f * rnd.nextFloat()) * (base.getBrightness() < 0.3f ? 0.35f : 1.0f);
+            float a = (slope ? 0.04f + 0.04f * rnd.nextFloat() : 0.02f + 0.02f * rnd.nextFloat()) * (base.getBrightness() < 0.3f ? 0.35f : 1.0f);
             g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(a));
             g.fillRect(px, py, 1.0f / sc, 1.0f / sc);
         }
@@ -669,35 +669,32 @@ void drawSegGlass(juce::Graphics &g, juce::Rectangle<float> r)
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(r.toNearestInt());
     const float w = r.getWidth(), h = r.getHeight();
-    /* the window: a soft, slightly cool square of daylight, its frame's bars dark across it */
+    /* the window: daylight far out of focus, no edges - a soft cool glow, wider than tall */
     {
-        float wx = r.getX() + w * (0.55f + 0.3f * rnd.nextFloat()), wy = r.getY() - h * (0.2f + 0.3f * rnd.nextFloat());
-        float ww = jmax(h * 1.4f, w * 0.35f), wh = h * 1.1f;
-        Rectangle<float> win(wx - ww * 0.5f, wy, ww, wh);
-        for (int i = 6; i >= 1; i--) {               /* (out of focus: soft) */
-            g.setColour(Colour(0xffdfeaff).withAlpha(0.02f));
-            g.fillRoundedRectangle(win.expanded((float)i * h * 0.05f), h * 0.1f);
-        }
-        g.setColour(Colour(0xffe8f0ff).withAlpha(0.07f));
-        g.fillRect(win);
-        g.setColour(Colours::black.withAlpha(0.05f));
-        g.fillRect(win.withX(win.getCentreX() - 1.0f).withWidth(2.0f));
-        g.fillRect(win.withY(win.getCentreY() - 1.0f).withHeight(2.0f));
+        float wx = r.getX() + w * (0.55f + 0.3f * rnd.nextFloat()), wy = r.getY() + h * (0.05f + 0.15f * rnd.nextFloat());
+        float rx = jmax(h * 1.2f, w * 0.30f);
+        ColourGradient wg(Colour(0xffe8f0ff).withAlpha(0.075f), wx, wy, Colour(0xffe8f0ff).withAlpha(0.0f), wx + rx, wy, true);
+        wg.addColour(0.45, Colour(0xffe8f0ff).withAlpha(0.04f));
+        g.setGradientFill(wg);
+        g.fillEllipse(Rectangle<float>(rx * 2.0f, rx * 1.1f).withCentre({ wx, wy }));
     }
-    /* the lamp's sheen: a soft diagonal band */
+    /* the lamp: a broad, soft streak, slightly slanted, fading out at both sides and towards the foot */
     {
-        float bx = r.getX() + w * (0.1f + 0.3f * rnd.nextFloat()), bw = w * 0.18f;
+        float bx = r.getX() + w * (0.12f + 0.25f * rnd.nextFloat()), bw = jmax(h * 0.9f, w * 0.16f);
         Path band;
         band.startNewSubPath(bx, r.getBottom());
-        band.lineTo(bx + h * 0.9f, r.getY());
-        band.lineTo(bx + h * 0.9f + bw, r.getY());
+        band.lineTo(bx + h * 0.45f, r.getY());
+        band.lineTo(bx + h * 0.45f + bw, r.getY());
         band.lineTo(bx + bw, r.getBottom());
         band.closeSubPath();
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.0f), bx, 0.0f, Colours::white.withAlpha(0.0f), bx + bw + h, 0.0f, false));
-        ColourGradient bg(Colours::white.withAlpha(0.0f), bx, r.getY(), Colours::white.withAlpha(0.0f), bx + bw, r.getY(), false);
-        bg.addColour(0.5, Colours::white.withAlpha(0.11f));
+        ColourGradient bg(Colours::white.withAlpha(0.0f), bx, r.getY(), Colours::white.withAlpha(0.0f), bx + bw + h * 0.45f, r.getY(), false);
+        bg.addColour(0.30, Colours::white.withAlpha(0.035f));
+        bg.addColour(0.50, Colours::white.withAlpha(0.065f));
+        bg.addColour(0.70, Colours::white.withAlpha(0.035f));
         g.setGradientFill(bg);
         g.fillPath(band);
+        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), 0.0f, r.getY() + h * 0.4f, Colours::black.withAlpha(0.10f), 0.0f, r.getBottom(), false));
+        g.fillPath(band);   /* (fading to the foot: the band's lower end dims) */
     }
     /* the glass's top half a touch brighter (the room above), its lip lit, its foot in the bezel's shadow */
     g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.07f), 0.0f, r.getY(), Colours::transparentWhite, 0.0f, r.getY() + h * 0.5f, false));
@@ -712,8 +709,9 @@ void drawSegGlass(juce::Graphics &g, juce::Rectangle<float> r)
         g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.035f), c.x, c.y, Colours::transparentWhite, c.x + h * 0.6f, c.y, true));
         g.fillEllipse(Rectangle<float>(h * 1.3f, h * 0.9f).withCentre(c));
     }
-    for (int i = 0, n = (int)(w * h / 90.0f); i < n; i++) {
+    for (int i = 0, n = (int)(w * h / 400.0f); i < n; i++) {   /* (a little dust, mostly near the rim) */
         float x = r.getX() + rnd.nextFloat() * w, y = r.getY() + rnd.nextFloat() * h, sz = 0.5f + 0.9f * rnd.nextFloat() * rnd.nextFloat();
+        if (rnd.nextFloat() < 0.7f) { if (rnd.nextBool()) y = rnd.nextBool() ? r.getY() + rnd.nextFloat() * h * 0.15f : r.getBottom() - rnd.nextFloat() * h * 0.15f; else x = rnd.nextBool() ? r.getX() + rnd.nextFloat() * w * 0.06f : r.getRight() - rnd.nextFloat() * w * 0.06f; }
         g.setColour(Colours::white.withAlpha(0.10f + 0.18f * rnd.nextFloat()));
         g.fillEllipse(x, y, sz, sz);
     }
@@ -1004,7 +1002,7 @@ void drawPanelFace(juce::Graphics &g, juce::Rectangle<float> r, int dots, int se
     }
     using namespace juce;
     if (rendered)                        /* (the desktop panel: the classic's graphite powder coat) */
-        g.setGradientFill(ColourGradient(Colour(0xff444549), 0.0f, r.getY(), Colour(0xff35363a), 0.0f, r.getBottom(), false));
+        g.setGradientFill(ColourGradient(Colour(0xff35363a), 0.0f, r.getY(), Colour(0xff28292c), 0.0f, r.getBottom(), false));
     else
         g.setGradientFill(ColourGradient(col::panelTop, 0.0f, r.getY(), col::panelBottom, 0.0f, r.getBottom(), false));
     g.fillRect(r);

@@ -547,7 +547,7 @@ const juce::Rectangle<int> LIGHT_AT(1152, 601, 62, 36), HQ_AT(1314, 601, 76, 36)
 Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
 {
     p67::printScale = 1.35f;             /* (the desktop panel's print: larger, readable at the window's usual size) */
-    lcd::active = winsize::setting("PROBLEM-6", "og", 0.0) < 0.5;   /* PROBLEM 6's look on the desktop: the car stereo's LCD (ui/Lcd.h); its parts draw */
+    lcd::active = winsize::setting("PROBLEM-6", "og", 1.0) < 0.5;   /* (the OG look first, since 1.10) */   /* PROBLEM 6's look on the desktop: the car stereo's LCD (ui/Lcd.h); its parts draw */
     p67::rendered = !lcd::active;        /* themselves, as segments (the MPC skin's renderer, mpc/skin/, makes no panel) */
     lcd::dark = winsize::setting("PROBLEM-6", "lcdDark", 1.0) > 0.5;   /* (the LCD's mode and colour, as last left) */
     lcd::colour = juce::jlimit(0, 2, (int)winsize::setting("PROBLEM-6", "lcdColour", 1.0));

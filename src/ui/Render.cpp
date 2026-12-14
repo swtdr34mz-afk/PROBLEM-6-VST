@@ -96,11 +96,13 @@ struct KnobShape {
             s = std::sqrt(s);
             if (rib) *rib = s;
             float Rw = R * (1.0f - ribDepth * (1.0f - s)), Rs = R * rShoulder, Rt = R * rTop;
-            const float side = 0.90f;
+            /* (as the Prophet-6's: the black flutes stop a quarter below the top; the turned aluminium cap stands on them,
+             * its polished wall a bright band round the knob, a small chamfer, then its dark machined face) */
+            const float side = 0.74f;
             if (r >= Rw) return 0.0f;
             if (r >= Rs) return H * side * juce::jmin(1.0f, (Rw - r) / (R * 0.02f));     /* (the black body: its wall, its rim) */
-            if (zone) *zone = r >= Rt ? 3 : 2;                                           /* (the cap's chamfer, its face) */
-            if (r >= Rt) return H * (1.0f - (1.0f - side) * (r - Rt) / (Rs - Rt));
+            if (zone) *zone = r >= Rt ? 3 : 2;                                           /* (the cap's wall and chamfer, its face) */
+            if (r >= Rt) return H * (1.0f - 0.035f * (r - Rt) / (Rs - Rt));
             return H;
         }
         if (skirt <= 0.0f) return body(r, th, R, rib);
@@ -359,10 +361,10 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.fillPath(chip);
     }
     /* dust: a few grey specks, gathered along the edges and in the corners (the middle is wiped) */
-    const int n = (int)(r.getWidth() * r.getHeight() * 0.00035f);
+    const int n = (int)(r.getWidth() * r.getHeight() * 0.0008f);
     for (int i = 0; i < n; i++) {
         float u = rnd.nextFloat(), v = rnd.nextFloat();
-        if (rnd.nextFloat() < 0.6f) {
+        if (rnd.nextFloat() < 0.45f) {
             int e = rnd.nextInt(4);
             if (e == 0) u = rnd.nextFloat() * rnd.nextFloat() * 0.04f;
             else if (e == 1) u = 1.0f - rnd.nextFloat() * rnd.nextFloat() * 0.04f;
@@ -374,6 +376,20 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         float s = px * (0.7f + 1.4f * rnd.nextFloat() * rnd.nextFloat());
         g.setColour(Colour(0xffc8c4ba).withAlpha(0.10f + 0.22f * rnd.nextFloat()));
         g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
+    }
+    /* a few dust hairs: fine fibres lying on the coat, curled a little, only where nothing is mounted */
+    const int nh = 6 + (int)(r.getWidth() * r.getHeight() * 0.000012f);
+    for (int i = 0; i < nh; i++) {
+        auto c = P(rnd.nextFloat(), rnd.nextFloat());
+        float len = px * (5.0f + 14.0f * rnd.nextFloat()), a0 = rnd.nextFloat() * 6.283f, bend = (rnd.nextFloat() - 0.5f) * 2.2f;
+        auto e = c.translated(std::cos(a0) * len, std::sin(a0) * len);
+        if (!clear(c, 2.0f) || !clear(e, 2.0f) || !clear((c + e) * 0.5f, 2.0f)) continue;
+        Path hp;
+        hp.startNewSubPath(c);
+        auto m = (c + e) * 0.5f;
+        hp.quadraticTo(m.translated(-std::sin(a0) * len * 0.3f * bend, std::cos(a0) * len * 0.3f * bend), e);
+        g.setColour(Colour(0xffd2cec4).withAlpha(0.14f + 0.16f * rnd.nextFloat()));
+        g.strokePath(hp, PathStrokeType(px * (0.35f + 0.25f * rnd.nextFloat()), PathStrokeType::curved, PathStrokeType::rounded));
     }
 }
 
@@ -507,7 +523,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
             k.cap = true;
             k.ribs = 18.0f;
             k.ribDepth = 0.075f;
-            k.rTop = 0.74f;
+            k.rTop = 0.84f;
             k.rShoulder = 0.90f;   /* (inside the flutes' grooves: the cap's chamfer never reaches the wall) */
             k.ribs = 20.0f;
         }
@@ -587,6 +603,11 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                                 float facing = 0.5f + 0.5f * (ax * LX + ay * LY);          /* (towards the lamp: brightest) */
                                 float lift = 0.04f + 0.6f * std::pow(facing, 3.0f) + 0.2f * std::max(0.0f, ay);   /* (the front edge catches the room) */
                                 cs = { cs.x * 2.0f + lift, cs.y * 2.0f + lift, cs.z * 2.0f + lift * 1.02f };
+                                if (nn.z < 0.6f) {                          /* (its wall: brushed aluminium, turned rings across it) */
+                                    float lines = 0.86f + 0.14f * std::sin(zz * 260.0f + 3.0f * hash2((int)(zz * 90.0f), sd, 11));
+                                    float w = 1.2f * (0.42f + 0.30f * jmax(0.0f, ay) + 0.28f * std::pow(facing, 2.0f) + 0.18f * (zz - 0.74f) / 0.26f) * lines;
+                                    cs = { cs.x * 0.35f + w * 0.97f, cs.y * 0.35f + w * 0.985f, cs.z * 0.35f + w };
+                                }
                             }
                             else {
                                 /* the face: brushed round, so the lamp shows where the rings run across its way */
@@ -777,10 +798,10 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
         const float use = 0.1f + 0.7f * vr.nextFloat() * vr.nextFloat();
         const float tone = 0.94f + 0.1f * vr.nextFloat(), yel = dark ? 0.0f : 0.06f * vr.nextFloat() * vr.nextFloat();
         const float pX = (vr.nextFloat() - 0.5f) * 0.3f, pY = 0.1f + (vr.nextFloat() - 0.5f) * 0.3f;   /* (the finger: a hair below the LED) */
-        const bool printed = vr.nextFloat() < 0.3f;
+        const bool printed = !dark && vr.nextFloat() < 0.3f;   /* (on the black rubber a print only muddies the key) */
         const float sink = down ? 0.9f * sc : 0.0f;
         const float shOff = down ? 0.5f : 1.0f;
-        const V3 base = rev2 ? V3{ 0.25f * tone, 0.33f * tone, 0.43f * tone } : dark ? V3{ 0.024f * tone, 0.024f * tone, 0.026f * tone } : V3{ 0.40f * tone, 0.405f * tone * (1.0f - yel * 0.4f), 0.41f * tone * (1.0f - yel) };   /* (the classic's light grey) */
+        const V3 base = rev2 ? V3{ 0.25f * tone, 0.33f * tone, 0.43f * tone } : dark ? V3{ 0.020f * tone, 0.020f * tone, 0.022f * tone } : V3{ 0.40f * tone, 0.405f * tone * (1.0f - yel * 0.4f), 0.41f * tone * (1.0f - yel) };   /* (the classic's light grey) */
         auto box = [&](float x, float y, float bw, float bh, float br) {
             float qx = std::fabs(x) - (bw - br), qy = std::fabs(y) - (bh - br);
             float o = std::sqrt(jmax(qx, 0.0f) * jmax(qx, 0.0f) + jmax(qy, 0.0f) * jmax(qy, 0.0f));
@@ -791,7 +812,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)Hh * 0.5f;
             const float lx = -LAMPS[0].x / LAMPS[0].z, ly = -LAMPS[0].y / LAMPS[0].z;   /* (the shadow's way, per unit height) */
-            const float capH = (3.2f * sc - sink) * shOff;
+            const float capH = ((dark ? 5.0f : 3.2f) * sc - sink) * shOff;   /* (the black keys stand clear: a real cap) */
             rows(Hh, [&](int py) {
                 for (int px = 0; px < W; px++) {
                     V3 acc{ 0, 0, 0 };
@@ -809,7 +830,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
                             sh += jmin(1.0f, jmax(gap, soft + ao));
                             continue;
                         }
-                        float in = -dd, bevel = jmin(2.6f * sc, hh * 0.4f);
+                        float in = -dd, bevel = jmin((dark ? 3.6f : 2.6f) * sc, hh * 0.4f);
                         float ex = x - jlimit(-hw + rad + bevel, hw - rad - bevel, x), ey = y - jlimit(-hh + rad + bevel, hh - rad - bevel, y);
                         float el = std::sqrt(ex * ex + ey * ey);
                         V3 n{ 0, 0, 1 };
@@ -821,16 +842,17 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
                         n = nrm({ n.x - u * 0.06f, n.y - v * 0.06f, n.z });     /* (the top a little dished) */
                         float gx = hash2((int)(x * 1.3f), (int)(y * 1.3f), seed) - 0.5f;
                         float pol = use * (1.0f - sstep(0.15f, 0.75f, std::hypot(u - pX, v - pY))) * (0.6f + 0.5f * fbm(u * 2.0f, v * 2.0f, seed));
-                        n = nrm({ n.x + gx * 0.05f * (1.0f - pol), n.y, n.z });
+                        n = nrm({ n.x + gx * (dark ? 0.05f : 0.015f) * (1.0f - pol), n.y, n.z });   /* (the grey keys: smooth moulded plastic) */
                         V3 a = base;
-                        float edgeGrime = (1.0f - sstep(0.0f, bevel * 1.4f, in)) * (0.10f + 0.25f * use) * (dark ? 0.2f : rev2 ? 0.45f : 1.0f)
+                        float edgeGrime = (1.0f - sstep(0.0f, bevel * 1.4f, in)) * (0.10f + 0.25f * use) * (dark ? 0.2f : rev2 ? 0.45f : 0.45f)
                                           * (0.5f + fbm(u * 3.0f + 4.0f, v * 3.0f, seed + 3));
                         a = { a.x * (1.0f - edgeGrime), a.y * (1.0f - edgeGrime * 1.05f), a.z * (1.0f - edgeGrime * 1.15f) };
                         /* a fine film of dust where no finger goes (the white shows it, the black hardly) */
-                        float film = (1.0f - sstep(0.0f, 0.6f, pol / jmax(0.05f, use))) * (0.02f + 0.05f * use) * (0.4f + 1.2f * fbm(u * 5.0f, v * 5.0f, seed + 21));
+                        float film = (1.0f - sstep(0.0f, 0.6f, pol / jmax(0.05f, use))) * (dark ? 0.02f + 0.05f * use : 0.008f + 0.02f * use) * (0.4f + 1.2f * fbm(u * 5.0f, v * 5.0f, seed + 21));
                         if (dark) a = { a.x + film * 0.25f, a.y + film * 0.24f, a.z + film * 0.22f };
                         else a = { a.x * (1.0f - film), a.y * (1.0f - film * 1.04f), a.z * (1.0f - film * 1.12f) };
                         float ks = (dark ? 0.035f : 0.10f) + (dark ? 0.12f : 0.35f) * pol, shin = (dark ? 26.0f : 14.0f) + 50.0f * pol;
+                        if (dark && in < bevel) { float t = 1.0f - in / bevel; ks += 0.30f * t; shin = 18.0f; }   /* (its rounded edge catches the room: the key reads as a key) */
                         if (printed) {
                             float pr = printAt((u - pX) / 0.7f, (v - pY) / 0.8f, seed + 17);
                             ks += (dark ? 0.07f : 0.12f) * pr;
