@@ -158,6 +158,9 @@ enum { ARP_UP, ARP_DOWN, ARP_UPDOWN, ARP_RANDOM, ARP_PLAYED, NARP };
 void eng_arp(int on, int mode, int rate, int octaves, float gate);
 void eng_arp_key(int note, int down, float vel);   /* a key held for the arp (the arp plays them) */
 void eng_arp_hold(int on);              /* HOLD: the notes stay after the keys are let go (until a new chord) */
+#ifdef P67_PLUGIN
+void eng_arp_stop(void);               /* the host stopped: HOLD's notes go, the arp stops */
+#endif
 int eng_arp_on(void);
 int eng_arp_note(void);                 /* the arp's last note (-1 none) */
 uint32_t eng_arp_steps(void);

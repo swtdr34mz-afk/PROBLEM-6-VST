@@ -40,6 +40,7 @@ public:
     void arp(bool on, int mode, int rate, int octaves, float gate);
     void arpKey(int note, bool down, float vel);
     void arpHold(bool on);
+    void arpStop();                  /* the host stopped: HOLD's notes go, the arp stops */
     bool arpOn() const;
     uint32_t arpSteps() const;          /* the arp's notes so far */
     void render(float *left, float *right, int n);   /* n frames, any count */

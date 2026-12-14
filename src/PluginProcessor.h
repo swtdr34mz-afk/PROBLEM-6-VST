@@ -116,6 +116,7 @@ private:
     } g, gSent;
     p67split::Settings sp;               /* LOW SPLIT's, read each block */
     bool arpSent = false;
+    bool hostWasPlaying = false;       /* (its stop ends a held arp) */
     void readGlobals();
     int chNote[17] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     float chBend[17] = {};
