@@ -452,10 +452,11 @@ void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int 
                 float late = std::exp(-std::pow((t - 0.78f) / 0.12f, 2.0f));             /* (the dark late wood of each ring) */
                 float figure = vn(u * 0.06f + 11.0f, v * 0.012f);                          /* (the figure: lighter and darker drifts) */
                 float fibre = (vn((u + warp) * 2.5f, v * 0.05f) - 0.5f) * 0.16f;
-                float pore = hsh((int)((u + warp) * 3.0f), (int)(v * 0.07f)) > 0.97f ? 0.84f : 1.0f;   /* (open pores: short dark dashes) */
+                float pq = hsh((int)((u + warp) * 3.4f), (int)(v * 0.16f));
+                float pore = pq > 0.88f ? 0.55f + 0.25f * (pq - 0.88f) / 0.12f : 1.0f;   /* (open pores: many short dark dashes, as on the photos' walnut) */
                 float swirl = vn(u * 0.035f + 4.0f, v * 0.0065f);
-                float k = (0.68f + 0.58f * figure) * (1.0f - 0.48f * late) * (1.0f - 0.35f * std::max(0.0f, swirl - 0.55f) * 2.2f) * (1.0f + fibre) * pore;
-                float rr = 0.225f * k, gg = 0.100f * k, bb = 0.046f * k;
+                float k = (0.74f + 0.46f * figure) * (1.0f - 0.24f * late) * (1.0f - 0.25f * std::max(0.0f, swirl - 0.55f) * 2.2f) * (1.0f + fibre * 1.4f) * pore;
+                float rr = 0.170f * k, gg = 0.092f * k, bb = 0.056f * k;   /* (the photos' walnut: a muted red-brown, not orange) */
                 /* oiled satin: a soft sheen down the middle; the inner edge rounded over, catching the lamp, then its shadow */
                 float sheen = 0.018f * std::exp(-std::pow((e - 0.55f) / 0.22f, 2.0f)) * (0.6f + 0.4f * vn(v * 0.01f, 5.0f));
                 float edge = e < 0.10f ? 0.55f + 4.5f * e : 1.0f;

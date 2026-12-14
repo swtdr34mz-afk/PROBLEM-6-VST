@@ -540,7 +540,7 @@ private:
 };
 
 /* LIGHT's and GRAPHICS HQ's place (their legends under them) */
-const juce::Rectangle<int> LIGHT_AT(1152, 601, 62, 36), HQ_AT(1314, 601, 76, 36);   /* (beside PREV and NEXT) */
+const juce::Rectangle<int> LIGHT_AT(1150, 603, 56, 36), HQ_AT(1310, 603, 70, 36);   /* (beside PREV and NEXT) */
 } // namespace
 
 /* =============================================================================== the panel === */
@@ -573,7 +573,7 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
     /* HW LINK: its window over the editor, opened from the program menu (the button itself is not shown) */
     hwLink = proc.hw.makeButton("HW LINK");
     addChildComponent(*hwLink);
-    hwLink->setBounds(1394, 588, 98, 24);
+    hwLink->setBounds(1398, 576, 108, 24);
     /* PROBLEM 6's own: LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower
      * computers) */
     {                                    /* the LCD's: MODE (LIGHT / DARK) and COLOR (three each), kept for every instance */
@@ -626,7 +626,7 @@ Prophet67Panel::Prophet67Panel(Prophet67Processor &p) : proc(p)
         auto *sw = new LookSwitch([this] { skinMenu(); });
         controls.add(sw);
         addAndMakeVisible(sw);
-        sw->setBounds(1394, 617, 98, 20);
+        sw->setBounds(1401, 612, 102, 22);
     }
     setLook(!lcd::active);
     selectFx(fx);
@@ -644,7 +644,7 @@ void Prophet67Panel::makePhone()
                                        juce::Font(juce::FontOptions(14.0f)));
     else
         phone = proc.remote.makeButton(juce::Colour(0xffe6e6e6), juce::Colour(0xff1e1f22));
-    phone->setBounds(1394, 588, 98, 24);
+    phone->setBounds(1401, 578, 102, 24);
     addAndMakeVisible(*phone);
 }
 
@@ -945,8 +945,8 @@ void Prophet67Panel::build()
     name->onClick = [this] { presetMenu(); };
     add(new WriteKey(*this), {1088, 540, 48, 80});
     nameDisplay = add(name, {1150, 546, 230, 52});
-    add(new StepKey(*this, -1), {1222, 601, 40, 33});
-    add(new StepKey(*this, 1), {1268, 601, 40, 33});
+    add(new StepKey(*this, -1), {1214, 604, 40, 33});
+    add(new StepKey(*this, 1), {1262, 604, 40, 33});
 }
 
 void Prophet67Panel::selectFx(int f)
@@ -1044,7 +1044,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
                 paintSection(g, sec);
             drawLegend(g, "PROGRAM", Rectangle<float>(342.0f, 600.0f, 108.0f, 14.0f));
             drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
-            drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
+            drawTag(g, Rectangle<float>(1396.0f, 538.0f, 112.0f, 30.0f));
             /* the glass's inner shadow at its edges */
             for (int i = 0; i < 8; i++) {
                 g.setColour(Colours::black.withAlpha(0.06f));
@@ -1074,7 +1074,7 @@ void Prophet67Panel::paintBackground(juce::Graphics &g)
     drawLegend(g, "PROGRAM NAME", Rectangle<float>(1150.0f, 532.0f, 230.0f, 12.0f), 9.5f);
 
     /* the maker's tag, where a badge would be */
-    drawTag(g, Rectangle<float>(1390.0f, 553.0f, 114.0f, 40.0f));
+    drawTag(g, Rectangle<float>(1396.0f, 538.0f, 112.0f, 30.0f));
 
     /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */
     std::vector<Rectangle<float>> keepOut;
