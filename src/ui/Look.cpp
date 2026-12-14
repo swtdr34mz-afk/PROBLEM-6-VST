@@ -456,7 +456,7 @@ void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int 
                 float pore = pq > 0.88f ? 0.55f + 0.25f * (pq - 0.88f) / 0.12f : 1.0f;   /* (open pores: many short dark dashes, as on the photos' walnut) */
                 float swirl = vn(u * 0.035f + 4.0f, v * 0.0065f);
                 float k = (0.74f + 0.46f * figure) * (1.0f - 0.24f * late) * (1.0f - 0.25f * std::max(0.0f, swirl - 0.55f) * 2.2f) * (1.0f + fibre * 1.4f) * pore;
-                float rr = 0.170f * k, gg = 0.092f * k, bb = 0.056f * k;   /* (the photos' walnut: a muted red-brown, not orange) */
+                float rr = 0.110f * k, gg = 0.058f * k, bb = 0.036f * k;   /* (the photos' walnut: a muted red-brown, not orange) */
                 /* oiled satin: a soft sheen down the middle; the inner edge rounded over, catching the lamp, then its shadow */
                 float sheen = 0.018f * std::exp(-std::pow((e - 0.55f) / 0.22f, 2.0f)) * (0.6f + 0.4f * vn(v * 0.01f, 5.0f));
                 float edge = e < 0.10f ? 0.55f + 4.5f * e : 1.0f;
