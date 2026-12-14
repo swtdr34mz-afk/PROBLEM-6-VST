@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Mac: the download is back (the previous version was released without it). <!-- no-announce -->
 
 ## 1.9.16
 - Stop in the DAW now also stops a held (HOLD) arpeggio.
