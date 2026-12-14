@@ -284,6 +284,8 @@ void Prophet67Processor::loadUserPresets()
             u.hpVel = juce::jlimit(0, 127, xml->getIntAttribute("hp_vel", u.p[P_FVEL]));
             u.hpKt = juce::jlimit(0, 2, xml->getIntAttribute("hp_keytrk", u.p[P_KEYTRK]));
             u.fenvVel = juce::jlimit(0, 127, xml->getIntAttribute("fenv_vel", 0));
+            for (int k = 0; k < 5; k++)   /* (the arp is saved with a program: on, mode, rate ...) */
+                u.arp[k] = xml->getIntAttribute(ARP_IDS[k], -1);
             u.p6 = f.getParentDirectory() == p6Folder() ? juce::jlimit(-1, 999, xml->getIntAttribute("p6_program", -1)) : -1;
             userPresets.push_back(u);
             userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
@@ -303,6 +305,8 @@ int Prophet67Processor::writePreset(const juce::String &name)
     xml.setAttribute("hp_vel", (int)std::lround(apvts.getRawParameterValue("hp_vel")->load()));
     xml.setAttribute("hp_keytrk", (int)std::lround(apvts.getRawParameterValue("hp_keytrk")->load()));
     xml.setAttribute("fenv_vel", (int)std::lround(apvts.getRawParameterValue("fenv_vel")->load()));
+    for (auto *id : ARP_IDS)
+        xml.setAttribute(id, (int)std::lround(apvts.getRawParameterValue(id)->load()));
     auto folder = presetFolder();
     folder.createDirectory();
     auto file = folder.getChildFile(juce::File::createLegalFileName(clean) + ".p67");
@@ -366,6 +370,18 @@ void Prophet67Processor::setCurrentProgram(int index)
         p->setValueNotifyingHost(p->convertTo0to1((float)hk));
     if (auto *p = apvts.getParameter("fenv_vel"))
         p->setValueNotifyingHost(p->convertTo0to1(index >= NFACTORY ? (float)userPresets[(size_t)(index - NFACTORY)].fenvVel : 0.0f));
+    /* the arp as the program has it: a SIGNATURE arp sound turns it on, the other factory sounds off; a program of
+     * your own as saved (an older file without: as it is) */
+    auto setArp = [&](int k, int val) {
+        if (auto *p = apvts.getParameter(ARP_IDS[k]))
+            p->setValueNotifyingHost(p->convertTo0to1((float)val));
+    };
+    if (index < NFACTORY)
+        setArp(0, index == 4 ? 1 : 0);
+    else
+        for (int k = 0; k < 5; k++)
+            if (int a = userPresets[(size_t)(index - NFACTORY)].arp[k]; a >= 0)
+                setArp(k, a);
 }
 
 const juce::String Prophet67Processor::getProgramName(int index)

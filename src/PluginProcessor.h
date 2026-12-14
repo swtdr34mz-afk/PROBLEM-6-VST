@@ -72,10 +72,12 @@ public:
         juce::String name;
         uint8_t p[NPARAM];
         int hpVel = 0, hpKt = 0, fenvVel = 0;
+        int arp[5] = {-1, -1, -1, -1, -1};   /* ARPEGGIATOR (on, mode, rate, octaves, gate) as saved; -1: an older file without */
         int p6 = -1;                      /* LOAD P6 SYSEX's: the Prophet-6's program number (else -1, WRITE's) */
     };
     std::vector<UserPreset> userPresets;
     std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
+    static constexpr const char *ARP_IDS[5] = {"arp_on", "arp_mode", "arp_rate", "arp_oct", "arp_gate"};
     static juce::File presetFolder();
     void loadUserPresets();
     /* the folder read again (after an import): the sound playing keeps its number */
