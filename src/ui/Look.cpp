@@ -191,6 +191,38 @@ void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool 
     }
     using namespace juce;
     auto face = r.reduced(1.6f).translated(0.0f, down ? 0.5f : 0.0f);
+    if (rendered) {
+        /* the Prophet-6's: a black cap with a small frosted lens set in its middle; lit, only the lens glows (from
+         * inside: its middle near white, cyan towards its rim), a faint spill on the cap round it */
+        auto lens = face.reduced(face.getWidth() * 0.14f, face.getHeight() * 0.27f);
+        const float rr = jmin(2.0f, lens.getHeight() * 0.3f);
+        g.setColour(Colours::black.withAlpha(0.55f));               /* (its seat in the cap) */
+        g.fillRoundedRectangle(lens.expanded(1.0f), rr + 1.0f);
+        if (on) {
+            g.setGradientFill(ColourGradient(Colour(0xff00d8ff).withAlpha(0.22f), lens.getCentreX(), lens.getCentreY(), Colours::transparentBlack,
+                                             lens.getRight() + lens.getWidth() * 0.15f, lens.getCentreY(), true));
+            g.fillRoundedRectangle(face.reduced(1.0f), 2.0f);
+            ColourGradient lit(Colour(0xffe6feff), lens.getCentreX(), lens.getCentreY(), Colour(0xff0a8fb8), lens.getRight(), lens.getBottom(), true);
+            lit.addColour(0.35, Colour(0xff5ae8ff));
+            lit.addColour(0.7, Colour(0xff14c8f0));
+            g.setGradientFill(lit);
+            g.fillRoundedRectangle(lens, rr);
+        } else {
+            ColourGradient dk(Colour(0xff1c2a30), lens.getCentreX(), lens.getY(), Colour(0xff070a0c), lens.getCentreX(), lens.getBottom(), false);
+            g.setGradientFill(dk);
+            g.fillRoundedRectangle(lens, rr);
+        }
+        g.setColour(Colours::white.withAlpha(on ? 0.30f : 0.10f));   /* (the lens's glossy top edge) */
+        g.drawLine(lens.getX() + rr, lens.getY() + 0.8f, lens.getRight() - rr, lens.getY() + 0.8f, 0.8f);
+        if (down) {
+            g.setColour(Colours::black.withAlpha(0.18f));
+            g.fillRoundedRectangle(face, 1.8f);
+        } else if (over) {
+            g.setColour(Colours::white.withAlpha(0.04f));
+            g.fillRoundedRectangle(face, 1.8f);
+        }
+        return;
+    }
     if (on) {
         g.setGradientFill(ColourGradient((rendered ? Colour(0xff00d8ff) : Colour(0xffff2a10)).withAlpha(0.32f), r.getCentreX(), r.getCentreY(), Colours::transparentBlack,
                                          r.getRight() + r.getWidth() * 0.4f, r.getCentreY(), true));
