@@ -371,6 +371,10 @@ static float sq_sign(float x) { return x * fm_fabsf(x); }
 static int hp_extra_set;
 static float hp_extra_vel, hp_extra_kt, fenv_extra_vel;
 static int o2_kb_off;                    /* OSC 2's KEYBOARD off (the plugin's own switch): it holds one pitch, any key */
+#ifndef RES_TOP_CUT
+#define RES_TOP_CUT 0.4f                 /* (the resonance's share lost at 17.5 kHz) */
+#endif
+#define RES_TOP_OCT 13.29f               /* (from 10 kHz, log2 of it, to 17.5 kHz: 0.81 octave) */
 #endif
 void eng_patch(const uint8_t *p)
 {
@@ -1167,6 +1171,11 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
             {
                 float tk = blk_res[c] * v->cres, tg, tG, tig, tG4, tgh, tkh, ta1, tc, inv = 1.0f / (float)CH;
 #ifdef P67_PLUGIN
+                {                         /* the resonance gives out towards the top, as an analogue filter's does: no
+                                           * piercing whistle at 15-17 kHz with CUTOFF and RESONANCE all the way up */
+                    float t = fm_clampf((cut - RES_TOP_OCT) * (1.0f / 0.81f), 0.0f, 1.0f);
+                    tk *= 1.0f - RES_TOP_CUT * t * (2.0f - t);
+                }
                 tc = 1.0f + tk * 0.55f;   /* most of the bass the resonance takes, back: a Prophet-6 at full RESONANCE
                                            * loses 3-4 dB of it (measured), not 7 */
 #else

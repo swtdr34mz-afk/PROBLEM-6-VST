@@ -10,6 +10,7 @@ Discord post follow.
 
 ## 1.10.4
 - OSC 2 KEYBOARD now works like on the Prophet-6: it turns off on its own, also without LOW FREQ - OSC 2 then holds one pitch whatever key you play (great for drones and sync sweeps). Saved with your programs; existing sounds are unchanged.
+- Filter: the resonance gives out towards the very top, as an analogue filter's does - no piercing 15–17 kHz whistle with CUTOFF and RESONANCE turned far up. Self-oscillation below 10 kHz plays as before.
 
 ## 1.10.3
 - Fixed: the right channel was 4.4 dB louder than the left and ran into the output limiter on big chords (crackle with 5–6 note pads). Both sides are even again, with a little more headroom.
