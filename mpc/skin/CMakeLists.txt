@@ -29,10 +29,12 @@ juce_add_binary_data(P67SkinFonts SOURCES
     ${R}/fonts/FiraSans-Bold.ttf
     ${R}/fonts/FiraSans-ExtraBold.ttf
     ${R}/fonts/AnonymousPro-Bold.ttf
-    ${R}/res/swtdr34mz-tag.png)
+    ${R}/res/swtdr34mz-tag.png
+    ${R}/swtd-hw/synths/sequential-prophet-6.json)
 target_sources(p67_skin_render PRIVATE
     render_skin.cpp
     ${R}/src/P67Engine.cpp
+    ${R}/swtd-hw/SwtdHw.cpp
     ${R}/swtd-remote/SwtdRemote.cpp
     ${R}/src/PluginProcessor.cpp
     ${R}/src/PluginEditor.cpp
@@ -43,7 +45,7 @@ target_sources(p67_skin_render PRIVATE
     ${R}/dsp/presets.c
     ${R}/src/vst_presets.c
     ${R}/src/P6Import.cpp)
-target_include_directories(p67_skin_render PRIVATE ${R}/shim ${R}/dsp ${R}/src ${R}/swtd-remote)
+target_include_directories(p67_skin_render PRIVATE ${R}/shim ${R}/dsp ${R}/src ${R}/swtd-remote ${R}/swtd-hw)
 target_compile_definitions(p67_skin_render PRIVATE
     P67_PLUGIN=1 PLAT_HOST=1
     JucePlugin_Name="PROPHET 67" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0
