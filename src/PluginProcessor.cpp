@@ -86,7 +86,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout Prophet67Processor::createLa
     /* HIGH-PASS VELOCITY and KEYBOARD: the plugin's own (on the FM-1, the high-pass follows the low-pass's) */
     integer("hp_vel", "HIGH-PASS VELOCITY", 0, 127, FACTORY[0].p[P_FVEL], num);
     choice("hp_keytrk", "HIGH-PASS KEYBOARD", {"OFF", "HALF", "FULL"}, FACTORY[0].p[P_KEYTRK]);
-    integer("fenv_vel", "FILTER ENV VELOCITY", 0, 127, 0, num);   /* velocity to the filter envelope (both filters); off in the factory programs */
+    integer("fenv_vel", "FILTER ENV VELOCITY", 0, 127, 0, num);
+    /* OSC 2 KEYBOARD as the P6's: its own switch, also without LOW FREQ (off: one pitch whatever the key) */
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"o2_keyb", 1}, "OSC 2 KEYBOARD", true));   /* velocity to the filter envelope (both filters); off in the factory programs */
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"arp_on", 1}, "ARP ON", false));
     choice("arp_mode", "ARP MODE", {"UP", "DOWN", "UP-DN", "RANDOM", "PLAYED"}, 0);
     choice("arp_rate", "ARP RATE", rates, 2);
@@ -190,7 +192,7 @@ void Prophet67Processor::setupHardware()
         for (int i = 0; i < NPARAM; i++)
             if (auto *p = apvts.getParameter(paramId(i)))
                 p->setValueNotifyingHost(p->convertTo0to1((float)pr.p[i]));
-        for (auto [id, v] : {std::pair{"hp_vel", pr.hpVel}, {"hp_keytrk", pr.hpKt}, {"fenv_vel", pr.fenvVel}})
+        for (auto [id, v] : {std::pair{"hp_vel", pr.hpVel}, {"hp_keytrk", pr.hpKt}, {"fenv_vel", pr.fenvVel}, {"o2_keyb", pr.o2Kb}})
             if (auto *p = apvts.getParameter(id))
                 p->setValueNotifyingHost(p->convertTo0to1((float)v));
     };
@@ -284,6 +286,7 @@ void Prophet67Processor::loadUserPresets()
             u.hpVel = juce::jlimit(0, 127, xml->getIntAttribute("hp_vel", u.p[P_FVEL]));
             u.hpKt = juce::jlimit(0, 2, xml->getIntAttribute("hp_keytrk", u.p[P_KEYTRK]));
             u.fenvVel = juce::jlimit(0, 127, xml->getIntAttribute("fenv_vel", 0));
+            u.o2Kb = xml->getIntAttribute("o2_keyb", 1) != 0;
             for (int k = 0; k < 5; k++)   /* (the arp is saved with a program: on, mode, rate ...) */
                 u.arp[k] = xml->getIntAttribute(ARP_IDS[k], -1);
             u.p6 = f.getParentDirectory() == p6Folder() ? juce::jlimit(-1, 999, xml->getIntAttribute("p6_program", -1)) : -1;
@@ -305,6 +308,7 @@ int Prophet67Processor::writePreset(const juce::String &name)
     xml.setAttribute("hp_vel", (int)std::lround(apvts.getRawParameterValue("hp_vel")->load()));
     xml.setAttribute("hp_keytrk", (int)std::lround(apvts.getRawParameterValue("hp_keytrk")->load()));
     xml.setAttribute("fenv_vel", (int)std::lround(apvts.getRawParameterValue("fenv_vel")->load()));
+    xml.setAttribute("o2_keyb", apvts.getRawParameterValue("o2_keyb")->load() > 0.5f ? 1 : 0);
     for (auto *id : ARP_IDS)
         xml.setAttribute(id, (int)std::lround(apvts.getRawParameterValue(id)->load()));
     auto folder = presetFolder();
@@ -370,6 +374,8 @@ void Prophet67Processor::setCurrentProgram(int index)
         p->setValueNotifyingHost(p->convertTo0to1((float)hk));
     if (auto *p = apvts.getParameter("fenv_vel"))
         p->setValueNotifyingHost(p->convertTo0to1(index >= NFACTORY ? (float)userPresets[(size_t)(index - NFACTORY)].fenvVel : 0.0f));
+    if (auto *p = apvts.getParameter("o2_keyb"))   /* (a factory program: on; one of your own: as saved) */
+        p->setValueNotifyingHost(index >= NFACTORY && !userPresets[(size_t)(index - NFACTORY)].o2Kb ? 0.0f : 1.0f);
     /* the arp as the program has it: a SIGNATURE arp sound turns it on, the other factory sounds off; a program of
      * your own as saved (an older file without: as it is) */
     auto setArp = [&](int k, int val) {
@@ -522,6 +528,11 @@ void Prophet67Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
         dlSynced.store(p[P_DL_SYNC] != 0);
         int hv = (int)(apvts.getRawParameterValue("hp_vel")->load() + 0.5f), hk = (int)(apvts.getRawParameterValue("hp_keytrk")->load() + 0.5f),
             fv = (int)(apvts.getRawParameterValue("fenv_vel")->load() + 0.5f);
+        int kb = apvts.getRawParameterValue("o2_keyb")->load() > 0.5f ? 1 : 0;
+        if (kb != o2KbSent) {
+            engine.o2Keyb(kb != 0);
+            o2KbSent = kb;
+        }
         if (hv != hpVelSent || hk != hpKtSent || fv != fenvVelSent) {
             engine.hpExtra(hv, hk, fv);
             hpVelSent = hv;

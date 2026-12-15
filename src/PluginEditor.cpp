@@ -825,8 +825,18 @@ void Prophet67Panel::build()
     auto sync = [](int v) { return v == O2M_SYNC ? O2M_NORMAL : O2M_SYNC; };
     auto isLow = [](int v) { return v == O2M_LOW || v == O2M_LOWFIX; };
     auto low = [](int v) { return v == O2M_LOW || v == O2M_LOWFIX ? O2M_NORMAL : O2M_LOW; };
-    auto isKeyb = [](int v) { return v != O2M_LOWFIX; };
-    auto keyb = [](int v) { return v == O2M_LOW ? O2M_LOWFIX : v == O2M_LOWFIX ? O2M_LOW : v; };
+    /* KEYBOARD: its own switch as on the P6 (with or without LOW FREQ); an older program's LOW FREQ without the keys
+     * (OSC 2 mode LOWFIX) shows it off too, and a press turns it back on */
+    auto o2Mode = [this] { return (int)std::lround(proc.apvts.getRawParameterValue(Prophet67Processor::paramId(P_O2_MODE))->load()); };
+    auto isKeyb = [o2Mode](int v) { return v != 0 && o2Mode() != O2M_LOWFIX; };
+    auto keyb = [this, o2Mode](int v) {
+        if (o2Mode() == O2M_LOWFIX) {
+            if (auto *m = proc.apvts.getParameter(Prophet67Processor::paramId(P_O2_MODE)))
+                m->setValueNotifyingHost(m->convertTo0to1((float)O2M_LOW));
+            return 1;
+        }
+        return v != 0 ? 0 : 1;
+    };
     const int fxSets[5][4] = {{P_CH_MIX, P_CH_RATE, P_CH_DEPTH, -1},
                               {P_RV_TYPE, P_RV_MIX, P_RV_DECAY, P_RV_TONE},
                               {P_SP_MOD, P_SP_SHIM, P_SP_SWELL, P_SP_PRE},
@@ -899,7 +909,7 @@ void Prophet67Panel::build()
         {"OSCILLATOR 2", {K(P_O2_FREQ, "FREQUENCY"), K(P_O2_FINE, "FINE"), SHAPE(P_O2_SHAPE), K(P_O2_PW, "PULSE WIDTH"),
                           Item{BW + 6, [&](int x, int y) {   /* LOW FREQ above KEYBOARD */
                               add(new p67::Button(s, P(P_O2_MODE), "LOW FREQ", this, isLow, low), {x, y + 16, BW + 6, 48});
-                              add(new p67::Button(s, P(P_O2_MODE), "KEYBOARD", this, isKeyb, keyb), {x, y + 64, BW + 6, 48});
+                              o2KeybBtn = add(new p67::Button(s, juce::String("o2_keyb"), "KEYBOARD", this, isKeyb, keyb), {x, y + 64, BW + 6, 48});
                           }}}},
         {"LOW SPLIT", {GK("split", "SPLIT"), L("split", {"Off", "-1 Oct", "-2 Oct", "-3 Oct"}, 42), Item{KW, [&](int x, int y) {   /* POINT: its note on a small display above the knob */
                            pointDisplay = add(new SegDisplay(3, [this] {
@@ -1275,6 +1285,11 @@ void Prophet67Panel::timerCallback()
             nameDisplay->repaint();
     }
     if (++tick % 3 == 0) {
+        int om = (int)std::lround(proc.apvts.getRawParameterValue(Prophet67Processor::paramId(P_O2_MODE))->load());
+        if (om != o2ModeShown && o2KeybBtn != nullptr) {
+            o2ModeShown = om;
+            o2KeybBtn->repaint();
+        }
         bool e = false;
         int prog = proc.getCurrentProgram();
         if (auto *d = proc.programData(prog))
