@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.10.3
 - Fixed: the right channel was 4.4 dB louder than the left and ran into the output limiter on big chords (crackle with 5–6 note pads). Both sides are even again, with a little more headroom.
 - The ? button now sits above MASTER VOL, clear of PHONE and SKIN.
 
