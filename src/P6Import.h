@@ -16,7 +16,8 @@ struct P6Program {
     int number = 0;               /* the Prophet-6's: bank * 100 + program (0..499); an edit buffer: -1 */
     std::string name;             /* as on the Prophet-6 (up to 20 characters, trimmed) */
     uint8_t p[NPARAM] = {};       /* the PROPHET 67 program */
-    int hpVel = 0, hpKt = 0, fenvVel = 0;   /* the plugin's own (kept with a user program) */
+    int hpVel = 0, hpKt = 0, fenvVel = 0;
+    int o2Kb = 1;                           /* OSC 2 KEYBOARD (the plugin's own switch) */   /* the plugin's own (kept with a user program) */
 };
 
 /* every program in the file (its program dumps F0 01 2D 02 .. and edit buffers F0 01 2D 03 ..), in the file's order */

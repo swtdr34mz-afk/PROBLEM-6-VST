@@ -875,6 +875,37 @@ static void testMpe()
     check(dac < 1e-6, "another note's bend leaves it alone", fmt("%.6f", dac));
 }
 
+/* OSC 2's KEYBOARD off (the plugin's switch, as the P6's): one pitch whatever the key, with LOW FREQ off too */
+static void testO2Keyboard()
+{
+    std::printf("\nOSC 2 KEYBOARD\n");
+    auto hz = [](int note, bool keyb) {
+        uint8_t p[NPARAM];
+        std::memcpy(p, preset(0).p, NPARAM);
+        p[P_MIX_O1] = 0; p[P_O1_SUB] = 0; p[P_NOISE] = 0; p[P_MIX_O2] = 127; p[P_O2_MODE] = O2M_NORMAL;
+        p[P_CH_MIX] = 0; p[P_DL_MIX] = 0; p[P_RV_MIX] = 0; p[P_DIST] = 0; p[P_SPREAD] = 0; p[P_UNISON] = 0;
+        p[P_CUTOFF] = (uint8_t)PARAMS[P_CUTOFF].max; p[P_RESO] = 0;
+        P67Engine e;
+        e.prepare(48000.0);
+        e.o2Keyb(keyb);
+        e.patch(p);
+        e.noteOn(1, note, 0.8f, 1.0f);
+        const int n = 48000;
+        std::vector<float> L(n), R(n);
+        e.render(L.data(), R.data(), n);
+        int up = 0;
+        double dc = 0;
+        for (int i = n / 2; i < n; i++) dc += L[i];
+        dc /= n / 2;
+        for (int i = n / 2 + 1; i < n; i++)
+            if (L[i - 1] - dc < 0 && L[i] - dc >= 0) up++;
+        return up * 2.0;                 /* (crossings in half a second) */
+    };
+    double lo = hz(48, false), hi = hz(72, false), klo = hz(48, true), khi = hz(72, true);
+    check(std::fabs(hi / lo - 1.0) < 0.03, "KEYBOARD off: C2 and C4 the same pitch", fmt("%.0f / %.0f Hz", lo, hi));
+    check(std::fabs(khi / klo - 4.0) < 0.15, "KEYBOARD on: two octaves apart", fmt("%.0f / %.0f Hz", klo, khi));
+}
+
 /* the two sides the same loud when nothing pans (once the right side missed the headroom - it sat 4.4 dB over the
  * left and ran into the limiter on big chords) */
 static void testBalance()
@@ -999,6 +1030,7 @@ int main(int argc, char **argv)
         else if (t == "mpe") testMpe();
         else if (t == "space") testSpaceNoClicks();
         else if (t == "balance") testBalance();
+        else if (t == "o2kb") testO2Keyboard();
         std::printf("\n%d checks, %d failed\n", checks, failures);
         return failures ? 1 : 0;
     }
@@ -1017,6 +1049,7 @@ int main(int argc, char **argv)
     testVcm();
     testSpaceNoClicks();
     testBalance();
+    testO2Keyboard();
     testHardware();
     bench();
     std::printf("\n%d checks, %d failed\n", checks, failures);

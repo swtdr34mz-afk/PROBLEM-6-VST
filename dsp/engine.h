@@ -101,6 +101,7 @@ void eng_note_bend(int id, float semis);   /* MPE: one note's own bend on top (s
 void eng_mod(float v);                  /* the mod wheel 0..1: more LFO */
 void eng_cutoff_cc(int v);              /* MIDI CC 74 (-1: the patch's own) */
 #ifdef P67_PLUGIN
+void eng_o2_keyb(int on);               /* the plugin's OSC 2 KEYBOARD switch (1: follows the keys) */
 void eng_hp_extra(int vel, int keytrk, int fenvVel); /* the plugin's own HIGH-PASS VELOCITY (0..127) and KEYBOARD (KT_*)
                                                       * and FILTER ENVELOPE VELOCITY (0..127), at the next patch */
 void eng_cutoff_mod(float oct);           /* the plugin's MIDI CC 74: octaves added to CUTOFF (0: none) */

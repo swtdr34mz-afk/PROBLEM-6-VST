@@ -193,6 +193,7 @@ void p6Convert(const uint8_t *src, size_t n, P6Program &o)
     p[P_HP_RESO] = (uint8_t)clamp(u[B_HP_RES] / 2, 0, 127);
     p[P_HP_ENV] = (uint8_t)envAmount(u[B_HP_ENV]);
     o.hpKt = clamp(u[B_HP_KBD], 0, KT_FULL);
+    o.o2Kb = u[B_O2_KBD] ? 1 : 0;
     o.hpVel = 0;
     o.fenvVel = (u[B_LP_VEL] || u[B_HP_VEL]) ? 100 : 0;
 

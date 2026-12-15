@@ -72,6 +72,7 @@ public:
         juce::String name;
         uint8_t p[NPARAM];
         int hpVel = 0, hpKt = 0, fenvVel = 0;
+        bool o2Kb = true;
         int arp[5] = {-1, -1, -1, -1, -1};   /* ARPEGGIATOR (on, mode, rate, octaves, gate) as saved; -1: an older file without */
         int p6 = -1;                      /* LOAD P6 SYSEX's: the Prophet-6's program number (else -1, WRITE's) */
     };
@@ -112,7 +113,7 @@ private:
         return (uint8_t)(rampFrom[i] + ((int)rampTo[i] - (int)rampFrom[i]) * step / rampSteps);
     }
     bool patched = false;
-    int hpVelSent = -1, hpKtSent = -1, fenvVelSent = -1;
+    int hpVelSent = -1, hpKtSent = -1, fenvVelSent = -1, o2KbSent = -1;
     int program = 0;
     double rate = 44100.0;
     float lastGain = -1.0f;              /* VOLUME as the last block ended (its ramp) */

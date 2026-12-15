@@ -370,6 +370,7 @@ static float sq_sign(float x) { return x * fm_fabsf(x); }
 #ifdef P67_PLUGIN
 static int hp_extra_set;
 static float hp_extra_vel, hp_extra_kt, fenv_extra_vel;
+static int o2_kb_off;                    /* OSC 2's KEYBOARD off (the plugin's own switch): it holds one pitch, any key */
 #endif
 void eng_patch(const uint8_t *p)
 {
@@ -1125,10 +1126,16 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
                    * (1.0f / SR);
             {
                 float p2 = P.o2_semi + (v->c2 + v->n2 + v->dr2 + at_det) * 0.01f + (lm[LD_FREQ] + lm[LD_FREQ2]) * 12.0f;
+#ifdef P67_PLUGIN
+                int kb = !o2_kb_off && P.o2_mode != O2M_LOWFIX;
+#else
+                int kb = P.o2_mode != O2M_LOWFIX;
+#endif
+                float k2 = kb ? p : p - v->pitch + 60.0f;   /* (KEYBOARD off: middle C whatever the key; bend and the rest stay) */
                 if (lowf)                /* LOW FREQ: an LFO's rates (1 Hz at middle C), with the keys or without */
-                    inc2 = ex2((p2 + (P.o2_mode == O2M_LOW ? p - 60.0f : 0.0f)) * (1.0f / 12.0f)) * (1.0f / SR);
+                    inc2 = ex2((p2 + k2 - 60.0f) * (1.0f / 12.0f)) * (1.0f / SR);
                 else
-                    inc2 = hz_of(p + p2) * (1.0f / SR);
+                    inc2 = hz_of(k2 + p2) * (1.0f / SR);
             }
             /* poly mod by the filter envelope (this chunk) */
             fen = v->fe.v;
@@ -1942,6 +1949,9 @@ void eng_hp_extra(int vel, int keytrk, int fenvVel)   /* (taken at the next patc
     hp_extra_vel = (float)vel * (1.0f / 127.0f);
     hp_extra_kt = keytrk == KT_FULL ? 1.0f : keytrk == KT_HALF ? 0.5f : 0.0f;
 }
+#endif
+#ifdef P67_PLUGIN
+void eng_o2_keyb(int on) { o2_kb_off = !on; }
 #endif
 #ifdef P67_PLUGIN
 void eng_quality(int high) { q_eco = (uint8_t)(high ? 0 : 1); }

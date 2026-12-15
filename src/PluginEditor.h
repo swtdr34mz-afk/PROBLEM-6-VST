@@ -85,6 +85,8 @@ private:
     int shownProgram = -1;
     bool shownEdited = false;
     int tick = 0;
+    juce::Component *o2KeybBtn = nullptr;   /* (its LED also follows OSC 2's mode: repainted when that changes) */
+    int o2ModeShown = -1;
     juce::Component *pointDisplay = nullptr;   /* LOW SPLIT POINT's note, above its knob */
     int pointShown = -1;
 };
