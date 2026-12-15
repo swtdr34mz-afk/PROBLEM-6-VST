@@ -1391,7 +1391,7 @@ Prophet67Editor::Prophet67Editor(Prophet67Processor &p) : AudioProcessorEditor(&
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     help.withManual(kManual, juce::String::fromUTF8("PROBLEM 6"));
     addAndMakeVisible(help);
-    help.place(87.0f / 1560.0f, 24.0f / 640.0f, 0.014f);   /* (above MASTER VOL, clear of PHONE and SKIN) */
+    help.place(72.8f / 1560.0f, 24.0f / 640.0f, 0.014f);   /* (above MASTER VOL, clear of PHONE and SKIN) */
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -1420,7 +1420,7 @@ void Prophet67Editor::resized()
 {
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
-    help.place(87.0f / 1560.0f, 24.0f / 640.0f, 0.014f);   /* (above MASTER VOL, clear of PHONE and SKIN) */
+    help.place(72.8f / 1560.0f, 24.0f / 640.0f, 0.014f);   /* (above MASTER VOL, clear of PHONE and SKIN) */
     float s = (float)getWidth() / (float)Prophet67Panel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
     if (!sized)
