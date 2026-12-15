@@ -9,6 +9,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.10.5
 - MPC: skin renderer builds again with the hardware link; pages re-rendered. <!-- no-announce -->
 
 ## 1.10.4
