@@ -9,6 +9,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- MPC: skin renderer builds again with the hardware link; pages re-rendered. <!-- no-announce -->
 
 ## 1.10.4
 - OSC 2 KEYBOARD now works like on the Prophet-6: it turns off on its own, also without LOW FREQ - OSC 2 then holds one pitch whatever key you play (great for drones and sync sweeps). Saved with your programs; existing sounds are unchanged.
