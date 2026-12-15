@@ -224,7 +224,7 @@ INL float ob_hot(float in)
     return 1.5f * ob_softT((hot + 0.05f * hot * hot) * (1.0f / 1.5f));
 }
 static float ob_sr, ob_warmK, ob_hfK, ob_limK, ob_limA, ob_warm[2], ob_hfLP[2][3], ob_hfE, ob_limG = 1.0f;
-#define OB_HEAD 0.6f
+#define OB_HEAD 0.45f
 static void ob_out_reset(void)
 {
     int c, k;
@@ -1822,8 +1822,10 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
         }
 #endif
 #ifdef P67_PLUGIN
-        l *= OB_HEAD;                    /* (headroom: six voices sum below the limiter, which only guards - it no longer
-        r *= OB_HEAD;                     * rides every chord, which sounded like a compressor on the sum) */
+        /* (headroom: six voices sum below the limiter, which only guards - it no longer rides every chord, which
+         * sounded like a compressor on the sum) */
+        l *= OB_HEAD;
+        r *= OB_HEAD;
         ob_out(&l, &r);                  /* (warmth, high guard, a limiter: never distorted) */
         (void)a;
 #else
