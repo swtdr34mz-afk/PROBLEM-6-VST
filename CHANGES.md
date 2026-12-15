@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fixed: the right channel was 4.4 dB louder than the left and ran into the output limiter on big chords (crackle with 5–6 note pads). Both sides are even again, with a little more headroom.
+- The ? button now sits above MASTER VOL, clear of PHONE and SKIN.
 
 ## 1.10.2
 - Fixed: turning a knob at large DAW buffer sizes (1024–2048) could click in the delay and the reverb tails; the moves are now spread smoothly over the buffer.
