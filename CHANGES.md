@@ -1,14 +1,15 @@
 # PROBLEM-6-VST – changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
-- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
-- New: the Mac app has its own icon. <!-- no-announce -->
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
 Discord post follow.
 
 ## Unreleased
+- Look: the Ko-fi cup has a rim now. <!-- no-announce -->
+- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
+- New: the Mac app has its own icon. <!-- no-announce -->
 
 ## 1.10.5
 - MPC: skin renderer builds again with the hardware link; pages re-rendered. <!-- no-announce -->
