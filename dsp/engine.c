@@ -1126,10 +1126,15 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
             }
             if (P.unison)
                 p += U_DET[i] * (0.08f + 0.22f * P.spread);
-            inc1 = hz_of(p + P.o1_semi + (v->c1 + v->n1 + v->dr1) * 0.01f + (lm[LD_FREQ] + lm[LD_FREQ1]) * 12.0f)
+#ifdef P67_PLUGIN
+            const float vtk = vcm_c[i].track * (p - 60.0f) * (1.0f / 12.0f);   /* (VCM: the card's key follow, cents) */
+#else
+            const float vtk = 0.0f;
+#endif
+            inc1 = hz_of(p + P.o1_semi + (v->c1 + vtk + v->n1 + v->dr1) * 0.01f + (lm[LD_FREQ] + lm[LD_FREQ1]) * 12.0f)
                    * (1.0f / SR);
             {
-                float p2 = P.o2_semi + (v->c2 + v->n2 + v->dr2 + at_det) * 0.01f + (lm[LD_FREQ] + lm[LD_FREQ2]) * 12.0f;
+                float p2 = P.o2_semi + (v->c2 + vtk + v->n2 + v->dr2 + at_det) * 0.01f + (lm[LD_FREQ] + lm[LD_FREQ2]) * 12.0f;
 #ifdef P67_PLUGIN
                 int kb = !o2_kb_off && P.o2_mode != O2M_LOWFIX;
 #else
