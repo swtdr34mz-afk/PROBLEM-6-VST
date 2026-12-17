@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.10.8
 - Filter: full RESONANCE now sings like the Prophet-6 - a full, steady sine louder than the oscillators (measured on the hardware, DEEPSCAN), still in tune across the keys. 75 % stays below self-oscillation as before.
 - Filter: with the CUTOFF all the way down and full RESONANCE there is no sub-sonic swell anymore (the Prophet-6 stays quiet there).
 
