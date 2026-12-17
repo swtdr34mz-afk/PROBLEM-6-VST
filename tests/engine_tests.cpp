@@ -906,6 +906,32 @@ static void testO2Keyboard()
     check(std::fabs(khi / klo - 4.0) < 0.15, "KEYBOARD on: two octaves apart", fmt("%.0f / %.0f Hz", klo, khi));
 }
 
+/* full RESONANCE (measured on a Prophet-6, DEEPSCAN): the filter sings louder than the saw, and with the CUTOFF all the
+ * way down it stays quiet - no sub-sonic swell that pumps the speakers */
+static void testResoEnds()
+{
+    std::printf("\nresonance at the ends\n");
+    auto rms = [](int cut, int note) {
+        uint8_t p[NPARAM];
+        std::memcpy(p, preset(0).p, NPARAM);
+        p[P_CH_MIX] = 0; p[P_DL_MIX] = 0; p[P_RV_MIX] = 0; p[P_DIST] = 0; p[P_SPREAD] = 0; p[P_UNISON] = 0;
+        p[P_ENV_AMT] = 64; p[P_KEYTRK] = 0; p[P_RESO] = 127; p[P_CUTOFF] = (uint8_t)cut;
+        P67Engine e;
+        e.prepare(48000.0);
+        e.patch(p);
+        e.noteOn(1, note, 0.8f, 1.0f);
+        const int n = 48000;
+        std::vector<float> L(n), R(n);
+        e.render(L.data(), R.data(), n);
+        double s = 0;
+        for (int i = n / 2; i < n; i++) s += (double)L[i] * L[i];
+        return std::sqrt(s / (n / 2));
+    };
+    double lo = rms(0, 36), mid = rms(168, 60);
+    check(lo < 0.01, "CUTOFF 0, RESONANCE full: quiet (no sub-sonic swell)", fmt("rms %.4f", lo));
+    check(mid > 0.05, "CUTOFF half way, RESONANCE full: a full, steady sine", fmt("rms %.3f", mid));
+}
+
 /* the two sides the same loud when nothing pans (once the right side missed the headroom - it sat 4.4 dB over the
  * left and ran into the limiter on big chords) */
 static void testBalance()
@@ -1030,6 +1056,7 @@ int main(int argc, char **argv)
         else if (t == "mpe") testMpe();
         else if (t == "space") testSpaceNoClicks();
         else if (t == "balance") testBalance();
+        else if (t == "resoends") testResoEnds();
         else if (t == "o2kb") testO2Keyboard();
         std::printf("\n%d checks, %d failed\n", checks, failures);
         return failures ? 1 : 0;
@@ -1049,6 +1076,7 @@ int main(int argc, char **argv)
     testVcm();
     testSpaceNoClicks();
     testBalance();
+    testResoEnds();
     testO2Keyboard();
     testHardware();
     bench();

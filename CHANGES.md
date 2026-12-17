@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Filter: full RESONANCE now sings like the Prophet-6 - a full, steady sine louder than the oscillators (measured on the hardware, DEEPSCAN), still in tune across the keys. 75 % stays below self-oscillation as before.
+- Filter: with the CUTOFF all the way down and full RESONANCE there is no sub-sonic swell anymore (the Prophet-6 stays quiet there).
 
 ## 1.10.7
 - Sound: VCM key follow - each voice card now also has its own slight tuning scale, spot on at middle C and a few cents sharp or flat towards the ends of the keyboard, like the expo converters of real voice cards. <!-- no-announce -->
