@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Windows: no longer needs the Visual C++ runtime installed – fixes the plugin not showing up in some DAWs (e.g. Ableton Live on Windows 10). <!-- no-announce -->
 
 ## 1.10.8
 - Filter: full RESONANCE now sings like the Prophet-6 - a full, steady sine louder than the oscillators (measured on the hardware, DEEPSCAN), still in tune across the keys. 75 % stays below self-oscillation as before.
