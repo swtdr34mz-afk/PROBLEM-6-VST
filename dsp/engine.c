@@ -374,6 +374,9 @@ static int o2_kb_off;                    /* OSC 2's KEYBOARD off (the plugin's o
 #ifndef RES_TOP_CUT
 #define RES_TOP_CUT 0.4f                 /* (the resonance's share lost at 17.5 kHz) */
 #endif
+#ifndef RES_TOPK
+#define RES_TOPK 1.2f
+#endif
 #define RES_TOP_OCT 13.29f               /* (from 10 kHz, log2 of it, to 17.5 kHz: 0.81 octave) */
 #endif
 void eng_patch(const uint8_t *p)
@@ -397,6 +400,13 @@ void eng_patch(const uint8_t *p)
     P.cut_oct = cutoff_oct((float)p[P_CUTOFF]);
     a = u7(p[P_RESO]);
     P.res_k = 4.25f * a * (0.6f + 0.4f * a);        /* self-oscillation from about 115 */
+#ifdef P67_PLUGIN
+    {                                                  /* ... and at the top a full, steady sine, as the Prophet-6's
+                                                        * (DEEPSCAN: at 100 % it sings louder than the saw, 75 % not yet) */
+        float t = fm_clampf((a - 0.85f) * (1.0f / 0.15f), 0.0f, 1.0f);
+        P.res_k += RES_TOPK * t * t;
+    }
+#endif
     P.env_oct = sq_sign(bip(p[P_ENV_AMT])) * 9.0f;
     P.hp_oct = 3.3219f + (float)p[P_HPF] * (9.2288f / 127.0f);   /* 10 Hz (out of the way) .. 6 kHz */
     P.hp_k = 2.0f - 1.85f * u7(p[P_HP_RESO]);
@@ -1180,6 +1190,8 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
                                            * piercing whistle at 15-17 kHz with CUTOFF and RESONANCE all the way up */
                     float t = fm_clampf((cut - RES_TOP_OCT) * (1.0f / 0.81f), 0.0f, 1.0f);
                     tk *= 1.0f - RES_TOP_CUT * t * (2.0f - t);
+                    t = fm_clampf((cut - 4.64f) * (1.0f / 1.26f), 0.0f, 1.0f);   /* ... and at the very bottom: no */
+                    tk *= 0.55f + 0.45f * t * (2.0f - t);    /* sub-sonic swell below 60 Hz (the P6 stays quiet there) */
                 }
                 tc = 1.0f + tk * 0.55f;   /* most of the bass the resonance takes, back: a Prophet-6 at full RESONANCE
                                            * loses 3-4 dB of it (measured), not 7 */
@@ -1190,6 +1202,7 @@ HOT static void voices_render(const uint8_t *list, int nv, float *restrict L, fl
                 /* (the stages' saturation holds a self-oscillating filter a little low, as on an uncalibrated
                  * analogue one: calibrated, as the Prophet-6 is, from where it starts to sing to the top) */
                 cut += (0.0135f + 1.26e-6f * fm_minf(ex2(cut), 17500.0f)) * fm_clampf((tk - 3.7f) * (1.0f / 0.55f), 0.0f, 1.0f);
+                cut += (0.023f + 2.35e-6f * fm_minf(ex2(cut), 17500.0f)) * fm_clampf(tk - 4.25f, 0.0f, 1.3f);   /* (the fuller top: in tune too) */
 #endif
                 tg = tan_w(w_lp * fm_clampf(ex2(cut), 12.0f, 17500.0f));
                 tig = 1.0f / (1.0f + tg);
