@@ -14,6 +14,8 @@
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 
+namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
+
 class Prophet67Panel : public juce::Component, public p67::Touch, private juce::Timer
 {
 public:
@@ -75,6 +77,10 @@ private:
     juce::Array<juce::Component *> progButtons;
 
     juce::Image background;
+
+    juce::SharedResourcePointer<swtdkeep::Face> keptFace;   /* (kept while the plugin is loaded) */
+
+    bool keptTried = false;
     float backgroundScale = 0.0f;
 
     juce::RangedAudioParameter *shown = nullptr, *fxShown = nullptr;
