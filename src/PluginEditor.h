@@ -108,9 +108,11 @@ private:
     Prophet67Processor &proc;
     juce::SharedResourcePointer<p67::UiResources> resources; // (before the panel: freed after it)
     /* the rendered knobs' and buttons' pictures: freed with the last editor */
+public:   /* (the processor keeps it alive while the plugin is loaded) */
     struct Rendered {
         ~Rendered() { rvart::releaseRendered(); }
     };
+private:
     juce::SharedResourcePointer<Rendered> rendered;
     Prophet67Panel panel;
     szoom::Driver zoom{*this, panel, (float)Prophet67Panel::W, (float)Prophet67Panel::H, p67::col::legend, p67::col::legend, &panel.sharp};   /* (the section zoom) */

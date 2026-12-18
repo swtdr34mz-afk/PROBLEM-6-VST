@@ -676,7 +676,7 @@ void Prophet67Processor::setStateInformation(const void *data, int sizeInBytes)
 namespace { struct UiKeep {
     juce::SharedResourcePointer<swtdkeep::Face> r0;
     juce::SharedResourcePointer<p67::UiResources> r1;
-    juce::SharedResourcePointer<Rendered> r2;
+    juce::SharedResourcePointer<Prophet67Editor::Rendered> r2;
 };
 
 } // namespace
