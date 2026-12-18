@@ -5,6 +5,7 @@
  * channel and poly pressure, pitch bend, mod wheel, sustain, CC 74), the host's tempo and position for the arp and
  * the synced LFOs and delay, and the firmware's LOW SPLIT on the MIDI notes. */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "P67Engine.h"
@@ -16,6 +17,9 @@
 
 class Prophet67Processor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }

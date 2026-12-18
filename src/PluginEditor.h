@@ -14,6 +14,8 @@
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 
+namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
+
 class Prophet67Panel : public juce::Component, public p67::Touch, private juce::Timer
 {
 public:
@@ -75,6 +77,10 @@ private:
     juce::Array<juce::Component *> progButtons;
 
     juce::Image background;
+
+    juce::SharedResourcePointer<swtdkeep::Face> keptFace;   /* (kept while the plugin is loaded) */
+
+    bool keptTried = false;
     float backgroundScale = 0.0f;
 
     juce::RangedAudioParameter *shown = nullptr, *fxShown = nullptr;
@@ -102,9 +108,11 @@ private:
     Prophet67Processor &proc;
     juce::SharedResourcePointer<p67::UiResources> resources; // (before the panel: freed after it)
     /* the rendered knobs' and buttons' pictures: freed with the last editor */
+public:   /* (the processor keeps it alive while the plugin is loaded) */
     struct Rendered {
         ~Rendered() { rvart::releaseRendered(); }
     };
+private:
     juce::SharedResourcePointer<Rendered> rendered;
     Prophet67Panel panel;
     szoom::Driver zoom{*this, panel, (float)Prophet67Panel::W, (float)Prophet67Panel::H, p67::col::legend, p67::col::legend, &panel.sharp};   /* (the section zoom) */
