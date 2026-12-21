@@ -34,6 +34,14 @@ juce::String Prophet67Processor::valueText(int i, int v)
         float hz = eng_lfo_hz(i, v);
         return (hz < 100.0f ? juce::String(hz, hz < 1.0f ? 2 : 1) : juce::String(juce::roundToInt(hz))) + "Hz";
     }
+    case P_O1_SHAPE: case P_O2_SHAPE: {   /* the morph: TRI at 0, SAW in the middle, PULSE at the top (wave_set) */
+        static const char *const W[3] = {"TRI", "SAW", "PULSE"};
+        float x = (float)v / (float)PARAMS[i].max * 2.0f;
+        int a = x < 1.0f ? 0 : 1, pct = juce::roundToInt((x - (float)a) * 100.0f);
+        if (pct <= 0) return juce::String(W[a]);
+        if (pct >= 100) return juce::String(W[a + 1]);
+        return juce::String(W[a]) + " > " + W[a + 1] + " " + juce::String(pct) + "%";
+    }
     default: break;
     }
     if (PARAMS[i].kind == PK_KNOB)
