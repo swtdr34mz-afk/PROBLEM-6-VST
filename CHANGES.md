@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->
+- Fix: a knob turned with the mouse wheel just before the window closes no longer loses its automation in the DAW <!-- no-announce -->
 
 ## 2.2
 - The OSC SHAPE knobs show the wave by name (TRI, SAW, PULSE, and the mix in between, e.g. TRI > SAW 40%) instead of a percentage. <!-- no-announce -->
