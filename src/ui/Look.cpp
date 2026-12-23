@@ -9,6 +9,7 @@
 /* ---- the powder coat and the lamp mirrored in it (from SAUNA / HOLYMOLY: pebbled satin coat, per-pixel glint) ---- */
 #include <thread>
 #include <map>
+#include "../../common/SwtdPicture.h"
 namespace p67coat {
 namespace
 {
@@ -42,7 +43,7 @@ static juce::Image makeCoat(float sc)
     const int T = 512;
     Random rnd(7719);
     auto h = coatHeight(sc, rnd);
-    Image im(Image::ARGB, T, T, true);
+    Image im = swtd::picture(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float LX = -0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
     const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
@@ -79,7 +80,7 @@ static juce::Image makeGlint(float tileSc, int W, int H)
             nxs[(size_t)(y * T + x)] = -(h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)]) * k;
             nys[(size_t)(y * T + x)] = -(h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)]) * k;
         }
-    Image im(Image::ARGB, W, H, true);
+    Image im = swtd::picture(Image::ARGB, W, H, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float Wf = (float)W, Hf = (float)H;
     /* (the lamp: up left, a little in front, about half the sheet's width above it; the eye: in front, above the
@@ -191,7 +192,7 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
-        store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        store->tag = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     }
     return *store;
 }
@@ -427,7 +428,7 @@ void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int 
     using namespace juce;
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int w = jmax(1, (int)std::ceil(r.getWidth() * sc)), h = jmax(1, (int)std::ceil(r.getHeight() * sc));
-    Image img(Image::RGB, w, h, false);
+    Image img = swtd::picture(Image::RGB, w, h, false);
     auto hsh = [seed](int a, int b) { uint32 x = (uint32)a * 374761393u + (uint32)b * 668265263u + (uint32)seed * 2246822519u;
                                        x = (x ^ (x >> 13)) * 1274126177u; return (float)((x ^ (x >> 16)) & 0xffff) / 65535.0f; };
     auto vn = [&](float x, float y) {    /* value noise, smooth */
