@@ -481,7 +481,9 @@ void Prophet67Processor::handleMidi(const juce::MidiMessage &m)
             engine.modWheel((float)v / 127.0f);
         else if (cc == 74)   /* brightness: around the CUTOFF knob, 64 the knob as it is (FL Studio sends Mod X as
                               * CC 74 with every note, 64 unless drawn; an MPE key's slide too), +-4.5 octaves */
-            engine.cutoffMod((float)(juce::jlimit(0, 127, v) - 64) * (4.5f / 63.0f));
+            engine.cutoffMod(mpeOn.load() && m.getChannel() >= 2   /* (an MPE key's slide: as MPE SLIDE says) */
+                                 ? (mpeSlide.map((float)juce::jlimit(0, 127, v) / 127.0f) - 0.5f) * 2.0f * 4.5f
+                                 : (float)(juce::jlimit(0, 127, v) - 64) * (4.5f / 63.0f));
         else if (cc == 120 || cc == 123) {   /* ALL SOUND OFF: silent at once; ALL NOTES OFF: let go (their release) */
             if (cc == 120) {
                 engine.panic();
@@ -646,6 +648,7 @@ void Prophet67Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
 void Prophet67Processor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
+    mpeSlide.save(state);
     state.setProperty("program", program, nullptr);
     state.setProperty("programName", getProgramName(program), nullptr);   /* (found by name if the list changed) */
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
@@ -676,6 +679,7 @@ void Prophet67Processor::setStateInformation(const void *data, int sizeInBytes)
         uiScale = (float)(double)state.getProperty("uiScale", 0.82);
         uiPage = (int)state.getProperty("uiPage", 0);
         mpeOn = (bool)state.getProperty("mpe", false);
+        mpeSlide.load(state);
         midiLearn.load(state, *this);
         apvts.replaceState(state);
     }
