@@ -662,6 +662,7 @@ void Prophet67Panel::skinMenu()
     m.addItem(7, "OG", true, !lcd::active);
     m.addSeparator();
     m.addItem(900000, "MPE", true, proc.mpeOn.load());
+    proc.mpeSlide.addTo(m, 900200, proc.mpeOn.load());
     juce::Component::SafePointer<Prophet67Panel> self(this);
     {   /* VCM: each voice its own small, fixed character, as on an instrument built from voice cards */
         juce::PopupMenu vm;
@@ -681,6 +682,8 @@ void Prophet67Panel::skinMenu()
             self->proc.mpeOn = !self->proc.mpeOn.load();
             return;
         }
+        if (self->proc.mpeSlide.handle(r, 900200))
+            return;
         if (r == 7) {
             self->setLook(true);
             return;
